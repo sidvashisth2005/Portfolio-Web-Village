@@ -727,7 +727,7 @@ CHAPTERS.forEach(([key, kj, title], c) => {
 map.insertAdjacentHTML('beforeend', '<button type="button" class="w-map__gift" data-gift aria-label="Part 2, at the end of the path"><span>Part 2</span></button>');
 const marks = [...map.querySelectorAll('.w-map__ch')];
 map.addEventListener('click', (e) => {
-  if (e.target.closest('[data-gift]')) { playTour(false); fly(N); return; }
+  if (e.target.closest('[data-gift]')) { skipToEnd(); return; }
   const b = e.target.closest('[data-ch]'); if (b) { playTour(false); fly(stop(CHAPTERS[+b.dataset.ch][0])); }
 });
 function markChapter(ch) {
@@ -828,11 +828,12 @@ idx.addEventListener('click', (e) => {
 const ffEl = document.createElement('div');
 ffEl.className = 'w-ff';
 ffEl.setAttribute('role', 'status');
-ffEl.innerHTML = '<span class="w-ff__ic" aria-hidden="true"></span><span>Taking you to the contact form</span><button type="button" class="w-ff__skip">Skip</button>';
+ffEl.innerHTML = '<span class="w-ff__ic" aria-hidden="true"></span><span class="w-ff__t">Taking you to the contact form</span><button type="button" class="w-ff__skip">Skip</button>';
 document.body.append(ffEl);
 let ffDone = null;
-function hireMe(open) {
+function hireMe(open, label = 'Taking you to the contact form') {
   if (inside || ffOn) { if (!ffOn) open(); return; }
+  ffEl.querySelector('.w-ff__t').textContent = label;
   if (roaming) setRoam(false);
   playTour(false); unfresh();
   if (here() >= N - 1 || !lenis) { if (here() >= N - 1) open(); else cutTo(N).then(() => setTimeout(open, 300)); return; }
@@ -855,6 +856,10 @@ ffEl.querySelector('.w-ff__skip').addEventListener('click', () => {
   progress = smooth = 1;
   ffDone?.();
 });
+
+// ⇥ the same fast-forward without the form: from anywhere on the path straight to the summit (and Part 2)
+function skipToEnd() { if (inside) return; hireMe(() => {}, 'Skipping to the end'); }
+document.getElementById('w-end').addEventListener('click', skipToEnd);
 
 // ---------- part 2: at the end of the path, scrolling on walks you into the full site ----------
 // The last panel says so and has the button; a visitor who just keeps scrolling gets there too: a ring fills while
@@ -906,7 +911,7 @@ window.addEventListener('keydown', (e) => {
   if (['arrowdown', 'pagedown'].includes(k) || (k === ' ' && !e.shiftKey && !onBtn)) { e.preventDefault(); playTour(false); if (atEnd()) nudge(0.34); else step(1); }
   else if (['arrowup', 'pageup'].includes(k) || (k === ' ' && e.shiftKey && !onBtn)) { e.preventDefault(); playTour(false); step(-1); }
   else if (k === 'home') { e.preventDefault(); playTour(false); fly(0); }
-  else if (k === 'end') { e.preventDefault(); playTour(false); fly(N); }
+  else if (k === 'end') { e.preventDefault(); skipToEnd(); }
 });
 
 // 音 the village's sound: off until asked for; remembered, and back on with the first touch next time

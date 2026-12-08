@@ -463,23 +463,19 @@ async function setupScroll({ scrollTo }) {
       onUpdate: (self) => {
         S.vortex.progress = self.progress;
         counter.textContent = Math.round(self.progress * 6199).toLocaleString('en-IN');
-        const head = $('#vortex-head');
-        head.style.opacity = Math.max(1 - self.progress * 5, 0);
-        head.style.transform = `translateX(-50%) translateY(${-self.progress * 130}px)`;
-        // the last stretch of the pin scatters the spiral, so the podcast rises onto an empty stage
-        vOut = gsap.utils.clamp(0, 1, (self.progress - 0.84) / 0.14);
+        const head = $('#vortex-head'), cl = gsap.utils.clamp(0, 1);
+        // one thing at a time: the title holds the stage alone, lifts away, and only then does the spiral gather
+        head.style.opacity = 1 - cl(self.progress / 0.08);
+        head.style.transform = `translateX(-50%) translateY(${-cl(self.progress / 0.08) * 90}px)`;
+        vIn = cl((self.progress - 0.05) / 0.15);
+        // the last stretch of the pin scatters the spiral; the podcast is already rising behind it
+        vOut = cl((self.progress - 0.9) / 0.1);
         S.vortex.vis = vIn * (1 - vOut);
         for (const el of vFoot) el.style.opacity = 1 - vOut;
       },
     });
-    // ...and the spiral only gathers once the section before has gone: it builds while the section rises into place
     S.vortex.vis = 0;
-    ScrollTrigger.create({
-      trigger: '#sp-flashbacks', start: 'top 55%', end: 'top top', invalidateOnRefresh: true,
-      onUpdate: (self) => { vIn = self.progress; S.vortex.vis = vIn * (1 - vOut); },
-      onLeave: () => { vIn = 1; S.vortex.vis = 1 - vOut; },
-      onLeaveBack: () => { vIn = 0; S.vortex.vis = 0; },
-    });
+    ScrollTrigger.create({ trigger: '#sp-flashbacks', start: 'top top', onLeaveBack: () => { vIn = 0; S.vortex.vis = 0; } });
     gsap.fromTo('#vortex-head > *', { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, ease: 'none', immediateRender: false, scrollTrigger: { trigger: '#sp-flashbacks', start: 'top 35%', end: 'top top', scrub: 0.4 } });
   } else if (webgl) S.vortex.progress = 0.3;
 
@@ -487,15 +483,15 @@ async function setupScroll({ scrollTo }) {
   // ON AIR: the corner cut-outs, the title and the player come in while the section scrolls up into view (so there's
   // never an empty frame or a shrunken card on the way in), then the section holds while you read or press play
   if (!reduce) {
-    gsap.timeline({ scrollTrigger: { trigger: '#onair', start: 'top 85%', end: 'top 5%', scrub: 0.6, invalidateOnRefresh: true } })
+    gsap.timeline({ scrollTrigger: { trigger: '#onair', start: 'top bottom', end: 'top 35%', scrub: 0.4, invalidateOnRefresh: true } })
       .fromTo('#corner-l', { xPercent: -45, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: 0.5, ease: 'power3.out' }, 0.1)
       .fromTo('#corner-r', { xPercent: 45, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: 0.5, ease: 'power3.out' }, 0.1)
       .fromTo('.onair__title', { y: 50, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.4 }, 0)
       .fromTo('#player', { scale: 0.86, y: 60, autoAlpha: 0 }, { scale: 1, y: 0, autoAlpha: 1, duration: 0.6, ease: 'power2.out' }, 0.25);
     ScrollTrigger.create({ trigger: '#onair', pinSpacer: '#sp-onair', start: 'top top', end: () => `+=${mobile ? 500 : 800}`, pin: true, anticipatePin: 1, invalidateOnRefresh: true });
     // on the way out the stage dims and settles back while the closing card rises over it, instead of being shoved off
-    gsap.fromTo('#onair .onair__sticky', { autoAlpha: 1, scale: 1, y: 0 }, { autoAlpha: 0.15, scale: 0.94, y: 60, ease: 'none', immediateRender: false,
-      scrollTrigger: { trigger: '#sp-onair', start: 'bottom bottom', end: 'bottom 25%', scrub: 0.5, invalidateOnRefresh: true } });
+    gsap.fromTo('#onair .onair__sticky', { autoAlpha: 1, scale: 1, y: 0 }, { autoAlpha: 0, scale: 0.96, y: 40, ease: 'power1.in', immediateRender: false,
+      scrollTrigger: { trigger: '#sp-onair', start: 'bottom bottom', end: 'bottom 55%', scrub: 0.4, invalidateOnRefresh: true } });
   }
 
   await yieldNow();
