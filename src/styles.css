@@ -399,7 +399,7 @@ main, .footer { position: relative; z-index: 1; }
 
 /* ---------- On air ---------- */
 .onair { position: relative; z-index: 3; height: 100vh; height: 100svh; }
-.onair__sticky { position: relative; height: 100vh; height: 100svh; overflow: hidden; transform-origin: 50% 0; background: var(--void); box-shadow: 0 -1px 0 rgba(244, 242, 238, .08), 0 -48px 90px rgba(0, 0, 0, .7); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 90px 16px 60px; }
+.onair__sticky { position: relative; height: 100vh; height: 100svh; overflow: hidden; transform-origin: 50% 0; background: var(--void); border-top: 1px solid rgba(244, 242, 238, .08); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 90px 16px 60px; }
 .onair__lines { position: absolute; inset: 0; width: 100%; height: 100%; }
 .onair__corner { position: absolute; bottom: 0; height: 78vh; width: auto; max-width: none; filter: grayscale(1) contrast(1.2) brightness(.7); pointer-events: none; }
 .onair__corner--l { left: -2vw; }
