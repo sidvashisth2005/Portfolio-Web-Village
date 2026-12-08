@@ -20,6 +20,7 @@ import { buildLife } from './life.js';
 import { panelsHTML, wirePanels, PHOTO_SHOTS } from './panels.js';
 import { guard } from '../ui/guard.js';
 import { initScroll } from './scroll.js';
+import { createAmbience } from './ambience.js';
 import { stats, moves, dojos, gallery } from '../data.js';
 
 guard();
@@ -266,6 +267,7 @@ const SHOW = {
 };
 
 // ---------- scroll ----------
+const ambience = createAmbience();
 const lenis = reduce ? null : new Lenis({ lerp: 0.085, wheelMultiplier: 0.9, touchMultiplier: 1.4 });
 let progress = 0;
 const readProgress = () => {
@@ -277,21 +279,25 @@ window.addEventListener('scroll', () => { if (!lenis) progress = readProgress();
 
 // ride the rail to a named stop ('end' is the last): the hero's "Enter the arc" goes to the end of the journey,
 // a tap on the gate's doors starts it
+let navTo = -1; // the stop the camera is gliding to, while it glides
+const scrollMax = () => document.documentElement.scrollHeight - window.innerHeight;
 function goTo(name, duration = 2.6) {
-  const i = name === 'end' ? N : stop(name);
-  if (i < 0 || roaming) return;
-  const y = (i / N) * (document.documentElement.scrollHeight - window.innerHeight);
-  lenis ? lenis.scrollTo(y, { duration, easing: (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2) }) : window.scrollTo({ top: y, behavior: 'smooth' });
+  const i = typeof name === 'number' ? name : name === 'end' ? N : stop(name);
+  if (i < 0 || i > N) return;
+  if (roaming) setRoam(false);
+  navTo = i;
+  const y = (i / N) * scrollMax();
+  lenis ? lenis.scrollTo(y, { duration, force: true, easing: (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2), onComplete: () => { navTo = -1; } }) : window.scrollTo({ top: y, behavior: 'smooth' });
 }
-document.querySelectorAll('a[data-go]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); goTo(a.dataset.go, a.dataset.go === 'end' ? 3.2 : 2.6); }));
 
 // the later stops' panels come from the portfolio's data; each panel shows over its stretch of the journey
 $('#w-content').insertAdjacentHTML('beforeend', panelsHTML());
 wirePanels();
 // "Hire me" opens the contact form (after the panels exist, so their buttons are wired too)
 const scrollDlg = initScroll({ lenis });
-// scroll length: about a screen and a quarter per stop (the camera rests for part of it at every shot)
-$('#w-content').style.height = `${(N + 1) * (mobile ? 95 : 105)}vh`;
+// scroll length: about three-quarters of a screen per stop (the camera rests for part of it at every shot); the whole
+// journey used to be over forty screens long, and almost nobody reached the end of it
+$('#w-content').style.height = `${(N + 1) * (mobile ? 70 : 78)}vh`;
 const panels = [...document.querySelectorAll('.w-panel')].map((el) => {
   const sh = SHOW[el.dataset.key], i = sh ? stop(sh[0]) : -1;
   if (i < 0) { el.remove(); return null; } // not on this journey
@@ -349,6 +355,7 @@ function updateFilm(i, d) {
   const ch = chapterAt(i);
   if (ch !== chapter) {
     chapter = ch;
+    markChapter(ch);
     slate.innerHTML = `<b>${CHAPTERS[ch][1] === '終' ? 'Finale' : `Ch. ${pad(ch + 1)}`}</b> ${CHAPTERS[ch][2]}<span>Shot ${pad(i + 1)} / ${pad(N + 1)}</span>`;
     // a new chapter: its text waits until its title card has played
     pending = ch; hideCard();
@@ -357,7 +364,12 @@ function updateFilm(i, d) {
 }
 
 // ---------- free roam ----------
-const roamBtn = $('#w-roam'), roamT = $('#w-roam-t'), roamHint = $('#w-roamhint');
+const roamBtn = $('#w-roam'), tourBtn = $('#w-tourmode'), roamHint = $('#w-roamhint'), touchPad = $('#w-pad');
+const coarse = window.matchMedia('(pointer: coarse)').matches;
+// things the visitor has already found, remembered so the hints stop asking
+const seen = (k) => { try { localStorage.setItem(`sv-seen-${k}`, '1'); } catch { /* private mode */ } };
+const hasSeen = (k) => { try { return localStorage.getItem(`sv-seen-${k}`) === '1'; } catch { return false; } };
+if (hasSeen('roam')) $('#w-new').hidden = true;
 const keys = new Set();
 let roaming = false, yaw = 0, pitch = 0, back = 0;
 const roamPos = new THREE.Vector3(), backFrom = new THREE.Vector3(), backQ = new THREE.Quaternion();
@@ -368,8 +380,10 @@ function setRoam(on) {
   document.body.classList.toggle('is-roaming', on);
   resize(); // the frame opens to the full window while roaming, and closes to the letterbox again after
   roamBtn.setAttribute('aria-pressed', String(on));
-  roamT.textContent = on ? 'Back to the path' : 'Free roam';
+  tourBtn.setAttribute('aria-pressed', String(!on));
   roamHint.hidden = !on;
+  touchPad.hidden = !(on && coarse);
+  if (on) { playTour(false); seen('roam'); $('#w-new').hidden = true; ambience.setPlace('village'); }
   if (travel) travel.hidden = !on;
   if (on) {
     lenis?.stop();
@@ -384,6 +398,7 @@ function setRoam(on) {
   }
 }
 roamBtn.addEventListener('click', () => setRoam(!roaming));
+tourBtn.addEventListener('click', () => setRoam(false));
 // free roam: jump to any place on the journey (the camera glides there)
 const TRAVEL = [['gate', 'The gate'], ['tower', 'Headquarters'], ['monument', 'The monument'], ['sides', 'Two sides'], ['stats', 'Battle stats'],
   ['moves', 'Special moves'], ['toTraining', 'Training arc'], ['trophy', 'HackNITR 7.0'], ['memorial', 'Flashbacks'], ['lane', 'Residents'], ['onair', 'On air'], ['summit', 'Contact']];
@@ -418,6 +433,27 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerup', () => { drag = null; });
 canvas.addEventListener('wheel', (e) => { if (!roaming || inside) return; e.preventDefault(); roamPos.addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), -e.deltaY * 0.05); }, { passive: false });
 
+// the touch stick: its offset from the centre is the direction to walk
+const stick = { x: 0, y: 0 };
+let flyDir = 0;
+{
+  const el = $('#w-stick'), knob = el.querySelector('i');
+  const move = (e) => {
+    const r = el.getBoundingClientRect(), R = r.width / 2 - 12;
+    let dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2;
+    const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; }
+    stick.x = dx / R; stick.y = dy / R;
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+  };
+  const end = () => { stick.x = stick.y = 0; knob.style.transform = ''; };
+  el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); move(e); });
+  el.addEventListener('pointermove', (e) => { if (el.hasPointerCapture(e.pointerId)) move(e); });
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  touchPad.querySelectorAll('[data-fly]').forEach((b) => {
+    b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); flyDir = +b.dataset.fly; });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => b.addEventListener(t, () => { flyDir = 0; }));
+  });
+}
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), mv = new THREE.Vector3(), roamQ = new THREE.Quaternion(), eul = new THREE.Euler();
 function roamStep(dt) {
   fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -429,6 +465,8 @@ function roamStep(dt) {
   if (keys.has('a') || keys.has('arrowleft')) mv.sub(right);
   if (keys.has(' ') || keys.has('e')) mv.add(up);
   if (keys.has('shift') || keys.has('q')) mv.sub(up);
+  if (stick.x || stick.y) mv.addScaledVector(fwd, -stick.y).addScaledVector(right, stick.x);
+  if (flyDir) mv.addScaledVector(up, flyDir);
   if (mv.lengthSq()) roamPos.addScaledVector(mv.normalize(), 40 * dt);
   roamPos.x = THREE.MathUtils.clamp(roamPos.x, -1300, 1300);
   roamPos.z = THREE.MathUtils.clamp(roamPos.z, -1300, 1300);
@@ -517,6 +555,7 @@ const homeHooks = {
       inside = true;
       hideCard();
       document.body.classList.add('is-home');
+      playTour(false); ambience.setPlace('indoors');
       sized = ''; resize();
       setTimeout(() => fade(false), 120);
     },
@@ -525,6 +564,7 @@ const homeHooks = {
       inside = false;
       room.hover(null);
       document.body.classList.remove('is-home');
+      lastPlace = '';
       sized = ''; resize();
       setTimeout(() => fade(false), 120);
     },
@@ -533,6 +573,167 @@ const homeHooks = {
 };
 const residents = initResidents({ lenis, quarter: null, hooks: homeHooks });
 const founder = initFounder({ hooks: homeHooks, scroll: scrollDlg });
+
+
+// ---------- finding the way: the chapter map, the tour's controls, the index, the keys ----------
+// A visitor should never have to guess: the hero names three ways in (scroll, play, free roam), the lower letterbox
+// carries every chapter on one bar with play / back / next beside it, the index holds the whole portfolio in two
+// taps, and the keys do what they look like they do.
+let fresh = true;
+function unfresh() { if (!fresh) return; fresh = false; document.body.classList.remove('is-fresh'); }
+// a long way is a cut (a fade to black and back), a short one a glide along the rail
+function fly(i) {
+  if (i < 0) return;
+  unfresh();
+  const from = navTo >= 0 ? navTo : Math.round(progress * N);
+  if (Math.abs(i - from) <= 3 && !roaming) { goTo(i, 1.4 + 0.5 * Math.abs(i - from)); return; }
+  cutTo(i);
+}
+async function cutTo(i) {
+  await fade(true);
+  if (roaming) { setRoam(false); back = 0; }
+  const y = (i / N) * scrollMax();
+  lenis ? lenis.scrollTo(y, { immediate: true, force: true }) : window.scrollTo(0, y);
+  progress = smooth = i / N; navTo = -1;
+  setTimeout(() => fade(false), 80);
+}
+const here = () => (navTo >= 0 ? navTo : Math.round(progress * N));
+const step = (d) => { unfresh(); const i = Math.max(0, Math.min(N, here() + d)); if (i !== here() || navTo < 0) goTo(i, 1.9); };
+
+// the chapter map: one mark per chapter, spaced by how much of the journey it takes
+const map = $('#w-map');
+CHAPTERS.forEach(([key, kj, title], c) => {
+  const a = stop(key), b = c + 1 < CHAPTERS.length ? stop(CHAPTERS[c + 1][0]) : N;
+  map.insertAdjacentHTML('beforeend', `<button type="button" class="w-map__ch" style="flex:${b - a} 1 0" data-ch="${c}" aria-label="Chapter ${c + 1}: ${title}"><span><b lang="ja">${kj}</b>${title}</span></button>`);
+});
+const marks = [...map.querySelectorAll('.w-map__ch')];
+map.addEventListener('click', (e) => { const b = e.target.closest('[data-ch]'); if (b) { playTour(false); fly(stop(CHAPTERS[+b.dataset.ch][0])); } });
+function markChapter(ch) {
+  marks.forEach((m, k) => { m.classList.toggle('is-on', k === ch); m.classList.toggle('is-past', k < ch); if (k === ch) m.setAttribute('aria-current', 'step'); else m.removeAttribute('aria-current'); });
+  idxList?.querySelectorAll('.w-toc__ch').forEach((b, k) => b.classList.toggle('is-on', +b.dataset.c === ch));
+}
+
+// ▶ the tour plays itself: the camera glides to each shot and holds it long enough to read, a title card at every
+// chapter, until the end; any scroll, swipe or key hands control back
+const playBtn = $('#w-play-tour');
+const hasPanel = new Set(Object.values(SHOW).map((x) => stop(x[0])));
+let playing = false, held = 0;
+function playTour(on = !playing) {
+  if (on === playing) return;
+  playing = on;
+  document.body.classList.toggle('is-playing', on);
+  playBtn.setAttribute('aria-pressed', String(on));
+  playBtn.setAttribute('aria-label', on ? 'Pause the tour' : 'Play the tour');
+  playBtn.querySelector('.w-ctl__t').textContent = on ? 'Pause' : 'Play';
+  held = 0;
+  if (on) {
+    unfresh(); seen('play');
+    if (roaming) setRoam(false);
+    if (here() >= N) cutTo(0);
+    else if (here() === 0) { held = 99; }
+  }
+}
+function updateTour(dt) {
+  if (!playing) return;
+  if (inside || lenis?.isStopped || document.hidden) return;
+  if (navTo >= 0 || cardOn || pending >= 0 || still < 0.15) { if (held < 50) held = 0; return; }
+  held += dt;
+  const i = here();
+  if (i >= N) { playTour(false); return; }
+  const hold = hasPanel.has(i) ? 4.2 : 1.8; // long enough to read a panel; a passing shot just breathes
+  if (held >= hold) { held = 0; goTo(i + 1, 2.2); }
+}
+playBtn.addEventListener('click', () => playTour());
+$('#w-prev').addEventListener('click', () => { playTour(false); step(-1); });
+$('#w-next').addEventListener('click', () => { playTour(false); step(1); });
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-play]')) { e.preventDefault(); playTour(true); }
+  else if (e.target.closest('[data-next]')) { e.preventDefault(); playTour(false); step(1); }
+  else if (e.target.closest('[data-roam]')) { e.preventDefault(); setRoam(true); }
+});
+// the visitor's own hand stops the tour
+const takeOver = () => { if (playing) playTour(false); navTo = -1; unfresh(); };
+window.addEventListener('wheel', (e) => { if (!e.target.closest?.('[data-lenis-prevent]')) takeOver(); }, { passive: true });
+window.addEventListener('touchstart', (e) => { if (!e.target.closest?.('button, a, [data-lenis-prevent]')) takeOver(); }, { passive: true });
+
+// 目次 the index: the portfolio at a glance, and a way to every place
+const idx = $('#w-toc'), idxBtn = $('#w-toc-btn');
+const INDEX = [
+  [0, 'Who I am', 'tower', [['The gate', 'gate'], ['Main street', 'street'], ['About me', 'tower'], ['The monument', 'monument']]],
+  [2, 'Two sides · stats', 'sides', [['The strategist', 'sideA'], ['The builder', 'sideB'], ['Battle stats', 'stats']]],
+  [3, 'Projects', 'moves', moves.map((m, i) => [m.title, `scroll${i + 1}`])],
+  [4, 'Experience', 'toTraining', [...[...dojos].reverse().map((d, i) => [d.name || d.short || d.company.replace(/ Pvt\. Ltd\./, ''), `stage${i + 1}`]), ['Side quests', 'quests']]],
+  [5, 'HackNITR · awards', 'toStadium', [['Rank 1 trophy', 'trophy'], ['All the honours', 'awards']]],
+  [6, 'Flashbacks', 'memorial', []],
+  [7, 'Residents', 'quarter', [['Walk the lane', 'lane']]],
+  [8, 'Podcast', 'onair', []],
+  [9, 'Contact', 'summit', []],
+].filter((x) => stop(x[2]) >= 0 && CHAPTERS[x[0]]);
+const idxList = $('#w-toc-list');
+idxList.innerHTML = INDEX.map(([c, t, k, subs]) => `<li><button type="button" class="w-toc__ch" data-c="${c}" data-stop="${k}"><span class="w-kj" aria-hidden="true">${CHAPTERS[c][1]}</span><b>${t}</b><em>Ch. ${pad(c + 1)}</em></button>${subs.filter((x) => stop(x[1]) >= 0).length ? `<ul class="w-toc__subs">${subs.filter((x) => stop(x[1]) >= 0).map(([n, sk]) => `<li><button type="button" data-stop="${sk}">${n.replace(/[<>&"]/g, '')}</button></li>`).join('')}</ul>` : ''}</li>`).join('');
+let idxOpen = false;
+function setIndex(on) {
+  if (on === idxOpen) return;
+  idxOpen = on;
+  idxBtn.setAttribute('aria-expanded', String(on));
+  if (on) {
+    playTour(false); unfresh(); seen('index');
+    idx.hidden = false; lenis?.stop();
+    requestAnimationFrame(() => { idx.classList.add('is-open'); idx.querySelector('.wdlg__x').focus({ preventScroll: true }); });
+  } else {
+    idx.classList.remove('is-open'); lenis?.start();
+    setTimeout(() => { if (!idxOpen) idx.hidden = true; }, 380);
+    idxBtn.focus({ preventScroll: true });
+  }
+}
+idxBtn.addEventListener('click', () => setIndex(!idxOpen));
+idx.addEventListener('click', (e) => {
+  if (e.target.closest('[data-index-close]')) { setIndex(false); return; }
+  const b = e.target.closest('[data-stop]');
+  if (b) { setIndex(false); fly(stop(b.dataset.stop)); return; }
+  // its other buttons (Hire me, Meet me, the résumé) do their own thing; the drawer steps aside for them
+  if (e.target.closest('[data-me], [data-scroll-open]')) setIndex(false);
+});
+
+// the keys: ↓ / space / page down next, ↑ / page up back, Home / End, P play, I index, R free roam, M sound
+window.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if (t.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (e.key === 'Escape' && idxOpen) { setIndex(false); return; }
+  if (inside || idxOpen || document.querySelector('.wdlg:not([hidden])')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'i') { setIndex(true); return; }
+  if (k === 'm') { soundBtn.click(); return; }
+  if (k === 'r') { setRoam(!roaming); return; }
+  if (roaming) return;
+  const onBtn = t.closest?.('button, a');
+  if (k === 'p') { playTour(); return; }
+  if (['arrowdown', 'pagedown'].includes(k) || (k === ' ' && !e.shiftKey && !onBtn)) { e.preventDefault(); playTour(false); step(1); }
+  else if (['arrowup', 'pageup'].includes(k) || (k === ' ' && e.shiftKey && !onBtn)) { e.preventDefault(); playTour(false); step(-1); }
+  else if (k === 'home') { e.preventDefault(); playTour(false); fly(0); }
+  else if (k === 'end') { e.preventDefault(); playTour(false); fly(N); }
+});
+
+// 音 the village's sound: off until asked for; remembered, and back on with the first touch next time
+const soundBtn = $('#w-sound');
+const showSound = () => soundBtn.setAttribute('aria-pressed', String(ambience.on));
+soundBtn.addEventListener('click', async () => { await ambience.toggle(); showSound(); });
+if (ambience.remembered()) {
+  const go = async () => { ['pointerdown', 'keydown'].forEach((t) => window.removeEventListener(t, go, true)); if (!ambience.on) { await ambience.set(true); showSound(); } };
+  ['pointerdown', 'keydown'].forEach((t) => window.addEventListener(t, go, true));
+}
+// the podcast clip plays over a quieter village
+const clip = document.getElementById('w-audio');
+clip?.addEventListener('play', () => ambience.duck(true));
+clip?.addEventListener('pause', () => ambience.duck(false));
+// the mix follows the camera
+const PLACE = { monument: 'cliff', rise: 'cliff', onair: 'cliff', summit: 'cliff', toStadium: 'stadium', rim: 'stadium', bowl: 'stadium', trophy: 'stadium', awards: 'stadium', torii: 'shrine', sides: 'shrine', sideA: 'shrine', sideB: 'shrine', stats: 'shrine', statsL: 'shrine', statsR: 'shrine', gate: 'gate', through: 'gate' };
+let lastPlace = '';
+function updatePlace(i) {
+  const pl = PLACE[STOPS[i]?.[2]] || 'village';
+  if (pl !== lastPlace) { lastPlace = pl; ambience.setPlace(pl); }
+}
 // inside: drag to look round the room, point at a thing to see what it is, tap it to turn to it
 let peer = null;
 canvas.addEventListener('pointerdown', (e) => { if (inside) { peer = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture(e.pointerId); } });
@@ -643,6 +844,9 @@ function frame(now) {
     updatePanels(smooth);
     updateFilm(rail.i, rail.d);
     updateCard(dt);
+    updateTour(Math.min(dtRaw, 0.25)); // wall-clock time: a slow frame rate mustn't stretch the holds
+    if (fresh && smooth > 0.25 / N) unfresh();
+    updatePlace(rail.i);
     prog.style.transform = `scaleX(${smooth})`;
   }
   // each shot has its own lens; free roam goes back to the standard one
