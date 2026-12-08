@@ -79,10 +79,32 @@ export function part(geo, color, { at = [0, 0, 0], rot = [0, 0, 0], line = 0.08,
 export const glow = (color, opts = {}) => new THREE.MeshBasicMaterial({ color, toneMapped: false, fog: true, ...opts });
 
 // a canvas texture with text, for signs and screens
+// Text painted on a sign must never run off its edges, whatever the font's real width turns out to be: any line
+// wider than the room it has (inside a margin of the canvas, measured from where it is anchored) is drawn at a
+// smaller size instead. Only plain, untransformed text is fitted; a sign that rotates or mirrors its context lays
+// itself out.
+function fitted(x, w) {
+  const fill = x.fillText.bind(x), stroke = x.strokeText.bind(x);
+  const pad = w * 0.075;
+  const fit = (draw) => (text, cx, cy, maxW) => {
+    const m = x.getTransform();
+    if (m.a !== 1 || m.b !== 0 || m.c !== 0 || m.d !== 1) return draw(text, cx, cy, maxW);
+    const ax = cx + m.e, al = x.textAlign;
+    const room = al === 'center' ? 2 * Math.min(ax, w - ax) - 2 * pad : al === 'right' || al === 'end' ? ax - pad : w - ax - pad;
+    const tw = x.measureText(text).width, lim = Math.min(room, maxW ?? Infinity);
+    if (!(tw > lim) || lim <= 0) return draw(text, cx, cy, maxW);
+    const font = x.font, k = lim / tw;
+    x.font = font.replace(/([\d.]+)px/, (_, n) => `${(n * k).toFixed(2)}px`);
+    draw(text, cx, cy);
+    x.font = font;
+  };
+  x.fillText = fit(fill); x.strokeText = fit(stroke);
+  return x;
+}
 export function textTexture(draw, w = 512, h = 512) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h);
+  draw(fitted(c.getContext('2d'), w), w, h);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;

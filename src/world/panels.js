@@ -28,25 +28,32 @@ export function panelsHTML() {
     <section class="w-panel w-panel--top w-card" data-key="sides" aria-label="Two sides">
       <p class="label label--red">二面 · Two sides, one person</p>
       <h2 class="w-h2">Strategist on one side. Builder on the other.</h2>
-      <p class="w-intro">The two boards on the path are the two halves of how I work: what the market needs, and the thing that answers it. Scroll to read each one.</p>
+      <p class="w-intro">What the market needs, and the thing that answers it.</p>
     </section>
     ${side('sideA', 'right', 'Side A · Strategist', '略', 'The strategist', 'Reading the market before building for it.', ['Market research', 'ROI and unit economics', 'Go-to-market', 'The pitch: sole presenter on six-plus hackathon stages'])}
     ${side('sideB', 'left', 'Side B · Builder', '技', 'The builder', 'Shipping the thing the research says should exist.', ['Python · adversarial ML', 'Flutter apps', 'ARCore', 'IoT hardware and firmware'])}
 
     <section class="w-panel w-panel--low w-card" data-key="stats" aria-label="Battle stats">
       <p class="label label--red">戦績 · Battle stats</p>
-      <h2 class="w-h2">Six plaques. All real.</h2>
-      <p class="w-intro">Each wooden plaque on the shrine's rack is one number from the arc. Scroll along the rack to read them.</p>
+      <h2 class="w-h2">Six numbers.</h2>
     </section>
     ${[0, 3].map((o, k) => `<section class="w-panel w-panel--low w-card" data-key="stats${k ? 'R' : 'L'}" aria-label="Battle stats ${o + 1} to ${o + 3}">
       <p class="label label--red">戦績 · Plaques ${o + 1}–${o + 3} of 6</p>
       <ul class="w-stats">${stats.slice(o, o + 3).map((st) => `<li><b>${st.from !== undefined ? `${st.from}→` : ''}${fmt(st.value)}${st.suffix}</b><span>${esc(st.label)}</span><em>${st.kanji} ${esc(st.meaning)} · ${esc(st.type)}</em></li>`).join('')}</ul>
     </section>`).join('')}
 
+    <section class="w-panel w-panel--left w-card" data-key="feed" aria-label="The live board">
+      <p class="label label--red"><span lang="ja">告</span> · The live board</p>
+      <h2 class="w-h2">Built in public.</h2>
+      <p class="w-intro" id="w-feed-line">Pulled from GitHub on every visit: the contribution graph, the streak and the latest push.</p>
+      <div class="w-ctas">
+        <a class="w-pill w-pill--red" href="${profile.github}" target="_blank" rel="noopener">${ICON.github} GitHub ↗</a>
+        <a class="w-pill" href="${profile.linkedin}" target="_blank" rel="noopener">${ICON.linkedin} LinkedIn ↗</a>
+      </div>
+    </section>
     <section class="w-panel w-panel--right w-card" data-key="moves" aria-label="Special moves">
       <p class="label label--red">必殺技 · Special moves</p>
-      <h2 class="w-h2">Four moves, four scrolls.</h2>
-      <p class="w-intro">My four flagship projects, one scroll each. Scroll on and the camera walks the wall, one scroll at a time.</p>
+      <h2 class="w-h2">Four projects.</h2>
       <ol class="w-index">${moves.map((m) => `<li><span class="w-kj" aria-hidden="true">${m.kanji}</span>${esc(m.title)}</li>`).join('')}</ol>
     </section>
     ${moves.map((m, i) => `<section class="w-panel w-panel--right w-card" data-key="scroll${i + 1}" aria-label="${esc(m.title)}">
@@ -60,8 +67,7 @@ export function panelsHTML() {
 
     <section class="w-panel w-panel--right w-card" data-key="training" aria-label="The training arc">
       <p class="label label--red">修行編 · The training arc</p>
-      <h2 class="w-h2">Where I levelled up.</h2>
-      <p class="w-intro">Four stage stones round the ring, one per internship, first to latest. Scroll on to stand in front of each one.</p>
+      <h2 class="w-h2">Four internships.</h2>
       <ol class="w-index">${stages.map((d, i) => `<li><span class="w-kj" aria-hidden="true">${NUM[i]}</span>${esc(d.name || d.company.replace(/ Pvt\. Ltd\./, ''))}</li>`).join('')}</ol>
     </section>
     ${stages.map((d, i) => `<section class="w-panel w-panel--right w-card" data-key="stage${i + 1}" aria-label="${esc(d.company)}">
@@ -70,27 +76,25 @@ export function panelsHTML() {
       <p class="w-meta">${esc(d.role)} · ${esc(d.where)}</p>
       <p class="w-big-stat"><b>${esc(d.metric)}</b> ${esc(d.metricLabel)}</p>
       <ul class="w-list w-list--dots">${(d.brief || d.notes || []).slice(0, 2).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-      ${d.classChange ? `<p class="w-meta">Class change: <strong>${esc(d.classChange)}</strong></p>` : ''}
+      ${d.classChange ? `<p class="w-meta">Growth: <strong>${esc(d.classChange)}</strong></p>` : ''}
     </section>`).join('')}
 
     <section class="w-panel w-panel--right w-card" data-key="quests" aria-label="Side quests">
       <p class="label label--red">外伝 · Side quests</p>
-      <h2 class="w-h2">Off the main path.</h2>
-      <p class="w-intro">Leadership outside the projects: the clubs, fests and contests I ran.</p>
+      <h2 class="w-h2">Off the clock.</h2>
       <ul class="w-quests">${leadership.map((l) => { const [t, ...rest] = l.split(':'); return `<li><b>${esc(t)}</b>${rest.length ? `<span>${esc(rest.join(':').trim().replace(/^./, (c) => c.toUpperCase()))}</span>` : ''}</li>`; }).join('')}</ul>
     </section>
 
     <section class="w-panel w-panel--right w-card" data-key="awards" aria-label="Trophy room">
       <p class="label label--red">栄光 · Trophy room</p>
-      <h2 class="w-h2">The rest of the honours.</h2>
-      <p class="w-intro">Beyond the stadium, every win and where it was won.</p>
+      <h2 class="w-h2">Every win.</h2>
       <ul class="w-quests">${awards.map((a) => `<li><b>${esc(a.title)}</b><span class="w-meta">${esc(a.scope)}</span></li>`).join('')}</ul>
     </section>
 
     <section class="w-panel w-panel--left w-card" data-key="flashbacks" aria-label="Flashbacks">
       <p class="label label--red">回想 · Flashbacks</p>
       <h2 class="w-h2">Frames from the arc.</h2>
-      <p class="w-lede">Trophies, stages, juries and the squad: real photographs hung in a ring round the stone. Scroll to walk past them; ${gallery.length} in the full site.</p>
+      <p class="w-lede">Stages, juries and the team. All real.</p>
       <a class="w-pill w-pill--lg" href="./?site=2d#flashbacks">See them all ↗</a>
     </section>
     ${PHOTO_SHOTS.map((g, k) => `<section class="w-panel w-panel--low w-card w-card--strip" data-key="photos${k + 1}" aria-label="Photographs">
@@ -101,35 +105,38 @@ export function panelsHTML() {
     <section class="w-panel w-panel--left w-card" data-key="quarter" aria-label="The residents' quarter">
       <p class="label label--red">住人街 · The residents’ quarter</p>
       <h2 class="w-h2">A house of your own in the village.</h2>
-      <p class="w-intro w-hide-m">Claim one of twenty-four houses on the hill. Your crest goes on the noren, your name over the gate, and your things on the shelves inside: links, notes, projects, public or sealed so only you can open them. Every visitor can drop by and hang a lantern at your door.</p>
+      <p class="w-intro w-hide-m">Claim one of 24 houses. Your crest on the door, your links inside.</p>
       <p class="w-meta" data-q-count>24 houses on the hill</p>
       <div class="w-ctas">
         <button class="w-pill w-pill--red w-pill--lg" type="button" data-claim>Claim a house ↗</button>
         <button class="w-pill w-pill--red w-pill--lg" type="button" data-q-home data-q-mine hidden>Go home ↗</button>
         <button class="w-pill w-pill--lg" type="button" data-registry>Who lives here</button>
       </div>
-      <p class="label muted w-hide-m">Or tap any house to look inside</p>
     </section>
 
     <section class="w-panel w-panel--right w-card" data-key="onair" aria-label="On air">
       <p class="label label--red">放送 · On air</p>
-      <h2 class="w-h2">The podcast, from the top of the cliff.</h2>
-      <p class="w-intro">A show about business development, pitching and building teams. Press play for a clip.</p>
+      <h2 class="w-h2">The podcast.</h2>
+      <p class="w-intro">Business development, pitching and building teams.</p>
       <ol class="w-eps">${episodes.map((e) => `<li><span class="label muted">${esc(e.ep)}</span>${esc(e.title)}</li>`).join('')}</ol>
       <button class="w-pill w-pill--red w-pill--lg" type="button" id="w-play" aria-pressed="false">▶ Play a clip</button>
       <audio id="w-audio" src="media/podcast-ep01.mp3" preload="none"></audio>
     </section>
 
-    <section class="w-panel w-panel--end w-card" data-key="contact" aria-label="Contact">
-      <p class="label label--red">つづく · To be continued</p>
+    <section class="w-panel w-panel--end w-card" data-key="contact" aria-label="Contact, and part 2">
+      <p class="label label--red">つづく · End of part one</p>
       <h2 class="w-h2">The next arc starts with you.</h2>
-      <p class="w-lede">Graduating 2027. Open to BD, business analyst, growth and product roles from Q4 2026. Based in Guna, happy to relocate or work remote.</p>
+      <p class="w-lede">Open to BD, growth and product roles from Q4 2026. Remote or relocating.</p>
       <div class="w-ctas">
         <a class="w-pill w-pill--red w-pill--lg" href="mailto:${profile.email}" data-scroll-open>Hire me ↗</a>
         <a class="w-pill w-pill--lg" href="resume.pdf" download>Résumé ↓</a>
-        <a class="w-pill w-pill--lg w-pill--wide" href="./?site=2d">Open the full site ↗</a>
       </div>
-      <p class="label w-links"><a href="mailto:${profile.email}">${profile.email}</a><br><a class="w-nowrap" href="tel:+918871592579">${profile.phone}</a></p>
+      <!-- part 2, promised on the first screen: one plain link, or just keep scrolling -->
+      <a class="w-part2" href="./?site=2d&amp;from=world">
+        <span class="w-part2__t"><em>Part 2</em>The full portfolio</span>
+        <span class="w-part2__go" aria-hidden="true">→</span>
+      </a>
+      <p class="w-part2__hint label muted"><span class="w-ptr">Keep scrolling</span><span class="w-tch">Keep swiping</span> to go straight in</p>
       <div class="w-social">
         <a class="w-soc w-soc--in" href="${profile.linkedin}" target="_blank" rel="noopener"><span class="w-soc__ic" aria-hidden="true">${ICON.linkedin}</span>LinkedIn<span aria-hidden="true">↗</span></a>
         <a class="w-soc w-soc--gh" href="${profile.github}" target="_blank" rel="noopener"><span class="w-soc__ic" aria-hidden="true">${ICON.github}</span>GitHub<span aria-hidden="true">↗</span></a>

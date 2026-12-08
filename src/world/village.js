@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { rng, fbm, Bins, box, cyl, sphere, place, paint, metric, gableRoof, gableEnd, roofTiles, latticeTex, breathe } from './kit.js';
-import { toon, triToon, glow, textTexture, PAL } from './toon.js';
+import { rng, fbm, Bins, box, cyl, sphere, place, paint, metric, gableRoof, gableEnd, breathe } from './kit.js';
+import { buildingMaterials, paved } from './materials.js';
+import { toon, glow, textTexture, PAL } from './toon.js';
 import { machiya, townhouse, apartment } from './house.js';
-import { plaster, wood, stone, thatch, paving } from './textures.js';
 import { LAYOUT, reserved } from './land.js';
 
 // The hidden village, laid out like the anime's: a round crimson tower at the heart, streets radiating out to the
@@ -91,6 +91,16 @@ function house(r, kind, detail = 1) {
   return townhouse(r, { wall, dry: DRY, detail, shop: kind === 'shop' });
 }
 
+// the ground a house stands on: no house sits on a clean lawn. Packed earth and gravel round it and out to the
+// street in front, worn into the grass at its edges; its colour from where it is (not from the village's random
+// draws, so adding it moves nothing)
+const YARD = [0xa8977f, 0x9a8b78, 0xb3a58f, 0x928676];
+function yard(H, back, x, z) {
+  const k = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+  const zmin = -H.d / 2 - 0.8, zmax = H.d / 2 + back - 0.1;
+  return [['yard', box(H.w + 1.4, 0.1, zmax - zmin, YARD[Math.floor(k * YARD.length)], { at: [0, 0.03, (zmin + zmax) / 2] })]];
+}
+
 export async function buildVillage(scene, { mobile, portrait, heightAt }) {
   const g = new THREE.Group();
   scene.add(g);
@@ -114,11 +124,11 @@ export async function buildVillage(scene, { mobile, portrait, heightAt }) {
     return rr < 92 || reserved(x, z); // the headquarters' plaza
   };
   // the main street runs from the plaza out through the gate and on into the forest
-  const street = new THREE.Mesh(new THREE.PlaneGeometry(MAIN * 2 + 4, LAYOUT.gateZ + 420).rotateX(-Math.PI / 2), triToon(paving(), 0.09, { vertexColors: false, color: 0xd9c4a4 }));
+  const street = new THREE.Mesh(new THREE.PlaneGeometry(MAIN * 2 + 4, LAYOUT.gateZ + 420).rotateX(-Math.PI / 2), paved(0xd9c4a4));
   street.position.set(0, 0.06, (LAYOUT.gateZ + 420) / 2);
   g.add(street);
-  [150, 230].forEach((rad) => { const ring = new THREE.Mesh(new THREE.RingGeometry(rad - 8, rad + 8, 200).rotateX(-Math.PI / 2), triToon(paving(), 0.09, { vertexColors: false, color: 0xcbb592 })); ring.position.y = 0.05; g.add(ring); });
-  const plaza = new THREE.Mesh(new THREE.CircleGeometry(88, 72).rotateX(-Math.PI / 2), triToon(paving(), 0.07, { vertexColors: false, color: 0xe2d2b4 }));
+  [150, 230].forEach((rad) => { const ring = new THREE.Mesh(new THREE.RingGeometry(rad - 8, rad + 8, 200).rotateX(-Math.PI / 2), paved(0xcbb592)); ring.position.y = 0.05; ring.receiveShadow = true; g.add(ring); });
+  const plaza = new THREE.Mesh(new THREE.CircleGeometry(88, 72).rotateX(-Math.PI / 2), paved(0xe2d2b4, 0.07));
   plaza.position.y = 0.07;
   g.add(plaza);
 
@@ -145,6 +155,7 @@ export async function buildVillage(scene, { mobile, portrait, heightAt }) {
     if (!free(x, z, rad, fr, idx)) return false;
     m4.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, Math.atan2(nx, nz)), new THREE.Vector3(1, 1, 1));
     bins.addAll(realize(r, H), m4);
+    bins.addAll(yard(H, back, x, z), m4);
     lots.push([x, z, rad, fr, idx]);
     colliders.push([x, z, rad, H.h]);
     if (shop) {
@@ -208,6 +219,7 @@ export async function buildVillage(scene, { mobile, portrait, heightAt }) {
     if (!free(x, z, rad, fr, -9)) continue;
     m4.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, face), new THREE.Vector3(1, 1, 1));
     bins.addAll(realize(r, H), m4);
+    bins.addAll(yard(H, 1.5, x, z), m4);
     lots.push([x, z, rad, fr, -9]);
     colliders.push([x, z, rad, H.h]);
     n++;
@@ -484,13 +496,7 @@ export async function buildVillage(scene, { mobile, portrait, heightAt }) {
   });
 
   await breathe();
-  const mats = {
-    plaster: triToon(plaster(), 0.16), wood: triToon(wood(), 0.32), stone: triToon(stone(), 0.2), red: triToon(plaster(), 0.08),
-    thatch: triToon(thatch(), 0.26), tank: toon(0xffffff, { vertexColors: true }), roof: toon(0xffffff, { vertexColors: true, map: roofTiles() }),
-    glass: toon(0x2a2430), lit: glow(0xffc070),
-    lattice: toon(0xffffff, { vertexColors: true, map: latticeTex(), alphaTest: 0.5 }), cloth: toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }),
-  };
-  bins.build(mats, g);
+  bins.build(buildingMaterials(), g);
 
   return {
     group: g,

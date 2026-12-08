@@ -19,6 +19,10 @@ const SLOTS = [
   [-3.6, 0, 1.4, 0.9], [3.6, 0, 1.2, 0.9], // the front corners
 ];
 
+// in his own study he sits behind the table, in front of the low cupboard: the two things that would stand on it go to
+// the floor either side of the room instead, where they can be seen
+const FOUNDER_SLOTS = SLOTS.map((sl, i) => (i === 4 ? [-2.35, 0, -2.05, 0.8] : i === 5 ? [1.75, 0, -1.75, 0.8] : sl));
+export const HOST = '@host';
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
 function mesh(geo, color, at, rot, opts) {
   const m = new THREE.Mesh(geo, opts?.glow ? glow(color) : toon(color, opts));
@@ -246,6 +250,37 @@ export function createRoom({ mobile }) {
   ikebana.position.set(-2.1, 0.2, -4.0);
   room.add(ikebana);
 
+  // ---------- the host ----------
+  // In his own study Siddhant is there: sitting on the far cushion across the low table, the way you would be met for
+  // tea, his résumé on the table between you. A real photo cut-out, its bottom edge fading so the table's edge is
+  // what you read as where he sits. Tapping him opens the "Ask me" tab.
+  const hostM = new THREE.MeshBasicMaterial({ color: 0xffeedd, transparent: true, alphaTest: 0.02 });
+  const host = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.12), hostM);
+  host.position.set(0.05, 0.72, -0.8);
+  host.visible = false;
+  host.userData.item = HOST;
+  room.add(host);
+  let hostImg = null;
+  function loadHost() {
+    if (hostImg) return;
+    hostImg = new Image();
+    hostImg.decoding = 'async';
+    hostImg.onload = () => {
+      const c = document.createElement('canvas'), w = (c.width = 512), h = (c.height = Math.round((512 * hostImg.height) / hostImg.width));
+      const x = c.getContext('2d');
+      x.drawImage(hostImg, 0, 0, w, h);
+      // fade the bottom fifth out, so the cut through the photo never shows as a hard line
+      x.globalCompositeOperation = 'destination-out';
+      const g = x.createLinearGradient(0, h * 0.8, 0, h);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)');
+      x.fillStyle = g; x.fillRect(0, h * 0.8, w, h * 0.2);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      hostM.map = t; hostM.needsUpdate = true;
+    };
+    hostImg.src = 'img/polo-cutout.webp';
+  }
+
   // ---------- the resident ----------
   const things = new THREE.Group();
   room.add(things);
@@ -310,10 +345,13 @@ export function createRoom({ mobile }) {
   // put the things on their places, in order
   function setHouse(h, items = []) {
     paintScroll(h); paintColour(h);
+    host.visible = !!h.founder;
+    if (h.founder) loadHost();
+    const slots = h.founder ? FOUNDER_SLOTS : SLOTS;
     things.children.slice().forEach((o) => { things.remove(o); o.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose?.(); } }); });
     byId = new Map();
-    items.slice(0, SLOTS.length).forEach((it, i) => {
-      const [x, y, z, room0] = SLOTS[i];
+    items.slice(0, slots.length).forEach((it, i) => {
+      const [x, y, z, room0] = slots[i];
       const o = (MAKE[it.kind] || MAKE.box)(hash(it.id));
       const size = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
       // things on the floor are shown bigger (and get a cushion to sit on)
@@ -331,17 +369,18 @@ export function createRoom({ mobile }) {
 
   // ---------- looking around ----------
   const look = { yaw: 0, pitch: -0.06, ty: 0, tp: -0.06 };
-  const base = new THREE.Vector3(0, mobile ? 1.5 : 1.42, 2.45);
+  const base = new THREE.Vector3(0, mobile ? 1.5 : 1.42, mobile ? 2.9 : 2.45);
   let hovered = null;
   function hover(id) {
     if (hovered === id) return;
     if (hovered && byId.get(hovered)) byId.get(hovered).traverse((m) => { if (m.isMesh && m.material.emissive) m.material.emissive.setHex(0); });
     hovered = id;
+    hostM.color.setHex(id === HOST ? 0xffffff : 0xffeedd);
     if (id && byId.get(id)) byId.get(id).traverse((m) => { if (m.isMesh && m.material.emissive) m.material.emissive.setHex(0x5a2a10); });
   }
   // turn to face a thing
   function focus(id) {
-    const o = byId.get(id);
+    const o = id === HOST ? host : byId.get(id);
     if (!o) return;
     const p = o.getWorldPosition(new THREE.Vector3()).sub(base);
     look.ty = THREE.MathUtils.clamp(Math.atan2(-p.x, -p.z), -1.25, 1.25);
@@ -350,19 +389,30 @@ export function createRoom({ mobile }) {
   const ray = new THREE.Raycaster();
   function pick(ndc) {
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects(things.children, true).find((h) => h.object.userData.item);
+    const hit = ray.intersectObjects(host.visible ? [...things.children, host] : things.children, true).find((h) => h.object.userData.item);
     return hit ? hit.object.userData.item : null;
+  }
+  // where a thing's name tag goes: just over its top (the host's, over his head)
+  const box = new THREE.Box3();
+  function anchor(id, v) {
+    if (id === HOST) return host.visible ? v.set(host.position.x, host.position.y + 0.6, host.position.z) : null;
+    const o = byId.get(id);
+    if (!o) return null;
+    box.setFromObject(o);
+    return v.set((box.min.x + box.max.x) / 2, box.max.y + 0.06, (box.min.z + box.max.z) / 2);
   }
   const e = new THREE.Euler(0, 0, 0, 'YXZ');
   return {
-    scene, camera, setHouse, pick, focus, hover,
+    scene, camera, setHouse, pick, focus, hover, anchor,
     turn(dx, dy) { look.ty = THREE.MathUtils.clamp(look.ty - dx, -1.3, 1.3); look.tp = THREE.MathUtils.clamp(look.tp - dy, -0.65, 0.4); },
     // on the way in: the view swings round from the door to the alcove
     reset() { look.yaw = 0.5; look.ty = 0; look.pitch = look.tp = -0.06; },
     // on a wide screen the panel sits on the right: the frame shifts so the room centres in what's left of it
+    // on a phone the panel is a sheet over the lower half: the frame shifts up so the room sits above it
     resize(w, h) {
       camera.aspect = w / h;
       camera.filmOffset = w > 900 ? 0.15 * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * camera.getFilmWidth() : 0;
+      if (w <= 760) camera.setViewOffset(w, h, 0, h * 0.27, w, h); else camera.clearViewOffset();
       camera.updateProjectionMatrix();
     },
     update(t, dt) {

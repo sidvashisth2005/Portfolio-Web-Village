@@ -65,14 +65,43 @@ Twenty-four townhouses on a terrace outside the village's south-west wall, a sto
 - **Without Redis** (local dev, a static preview) the quarter still works, kept in that browser only, and says so.
 - The shared rules (plots, palettes, limits, validation) live in `src/registry.js`, read by both the page and the API.
 
+## Finding the way in the village
+
+The world is built to explain itself, so a visitor never has to guess what to do:
+
+- **Three ways in**, named on the opening shot as buttons: **Scroll** (walk the path shot by shot), **Play** (the
+  tour plays itself like a film, about four minutes, holding each shot long enough to read; any wheel, swipe or key
+  takes control back) and **Free roam** (walk anywhere: WASD and drag, or on touch a stick and rise / sink buttons).
+- **The header** says who this is, shows Siddhant's face on *Meet Siddhant*, and puts **Tour / Free roam** on one
+  two-sided switch (Free roam wears a *New* badge until it's tried).
+- **The chapter map** in the lower letterbox: every chapter is a mark (tap to go there, hover for its name), with
+  back / play / next beside it.
+- **The index** (目次): the portfolio at a glance (who, Hire me, résumé, the full 2D site) and every chapter,
+  project, internship and award as a button. Long jumps cut through black instead of racing along the rail.
+- **Part 1 of 2.** The opening shot says so: *a surprise waits at the end of the path* (a 🎁 also sits at the far
+  end of the chapter map; tap it to go there). The last panel opens it: a big **Enter Part 2** card, the full 2D
+  portfolio, said to be the same portfolio continued, not a new site. Keep scrolling (or swiping, or pressing ↓) past
+  the end and a ring fills and walks you in. The 2D site greets anyone arriving that way (`?from=world`).
+- **Hire me, from anywhere.** Every *Hire me* in the world fast-forwards to the end of the path (the village streams
+  past in four or five seconds, no stops, captions or title cards, with a *Skip*) and the contact form opens there.
+  Inside a room, or already at the end, it just opens.
+- **Keys:** ↓ / space next, ↑ back, Home / End, `P` play, `I` index, `R` free roam, `M` sound.
+- **Sound** (`src/world/ambience.js`): wind, birds, crickets, a temple bell and the stadium crowd, synthesized with
+  Web Audio and mixed by where the camera is. Off until asked for, then remembered.
+- **The air** (`src/world/atmos.js`): smoke from the houses' vents and fireflies over the fields, moved entirely on
+  the GPU.
+
 ## The strategist's study (書斎)
 
 The headquarters is Siddhant's own house. Tap it at its shots (or in Free roam), press **Meet Siddhant** in the
 header, or **Step inside my study** on the About panel, and you're in his room: his ink portrait on the alcove
 scroll and his real things on the shelves (the HackNITR and HACKSAGON trophies, the four projects, the IIITDM
 research, the paper, the Trustique team-lead story, the podcast, the résumé, GitHub). Every thing opens its story,
-taken from `src/data.js` (`src/world/founder.js`). Beside the room: a character sheet (class, guild, origin, what
-he's looking for, self-assessed ability bars), **Ask me** (the shadow clone, `api/clone`, with the same scripted
+taken from `src/data.js` (`src/world/founder.js`). He is in the room: a photo cut-out of him sits across the low
+table, his résumé on it between you, and says hello (*tap me to ask anything* opens the clone). Every thing in the
+room wears a small name tag that is also a button (`main.js`, placed over the 3D scene every frame), so nothing has
+to be guessed. Beside the room: a character sheet (class, guild, origin, what he's looking for, and strengths with
+receipts: each one backed by its number), **Ask me** (the shadow clone, `api/clone`, with the same scripted
 answers as the full site when the AI is off; they live in `src/clone-script.js`) and **On my desk now** (the latest
 GitHub pushes, `api/github`).
 
@@ -83,6 +112,22 @@ timber frames, kōshi lattices, sliding doors under noren, pent roofs and tiled 
 townhouses with framed windows, shop fronts and awnings, balconies and roof tanks; apartment houses with open
 corridors, a door and lamp per flat and an outside stair. Each is merged into one mesh per material across the
 whole village, so the detail costs geometry, not draw calls.
+
+They're made and lit to look like real buildings, not clean models (`src/world/materials.js`):
+
+- **Weathered surfaces.** Lit, physically based materials, aged in the shader by where each surface is in the
+  world: mud splashed up the foot of every wall, rain streaks running down from the ledges, plaster patched and
+  repainted in blotches, moss and soot on the up-facing slopes. No two walls age the same way, and nothing is
+  painted per house. The plaster, the clay roof tiles and the gravel yards are painted procedurally, from tileable
+  noise.
+- **Windows** set back in the wall behind a proud frame, with a sash, a sill, and over some a hood or bars. The
+  glass mirrors the dusk sky; behind it a dark room, a drawn curtain, a paper blind or a lamp left on.
+- **Real clutter**: electricity and gas meters, pipes, air-con units, vending machines outside the shops, potted
+  plants by the door, gravel on the flat roofs, packed-earth yards round every house instead of clean lawn.
+- **Light**: long shadows from the low sun (one shadow map that travels with the camera and is only redrawn when
+  it moves; less often on a phone that struggles, off on a machine drawing in software), the dusk sky as fill light
+  and reflections, and ambient occlusion from the depth buffer in the finishing pass (`src/world/post.js`), which
+  darkens the corners where a wall meets the street, the undersides of the eaves and the reveals of the windows.
 
 ## Life, phones and resolution
 
@@ -159,9 +204,9 @@ Use a role instead of a new pixel size. Nothing goes below 13 px on desktop or 1
 | Two sides | STRATEGIST wraps a cylinder, BUILDER folds into a ridge; scroll flips between them |
 | Battle stats | Trading cards that flip as they scroll past, with a running border light and a secret seventh card |
 | Special moves | Pinned 3D showcase of four projects; RGB-split glitch on movement; letter-roll pills |
-| Training arc | Pinned level-up screen: each internship is a stage that slices in, LV ticks up, a stat sheet grows, LEVEL UP / CLASS CHANGE bursts; then the trophy room and side quests |
-| Flashbacks | Pinned spiral tower of 24 real photos with a free-falling cut-out |
-| On air | Corner cut-outs slide in; the player card expands; waveform reacts to the audio |
+| Experience | Pinned: each internship is a stage, one card at a time (the old one leaves before the new one comes in), the stage number, the skills it used and a track of all four; then the trophy room and side quests |
+| Flashbacks | Pinned spiral tower of 24 real photos with a free-falling cut-out; the spiral gathers only once the section before has gone, and scatters before the next one rises |
+| On air | Corner cut-outs slide in; the player card expands; waveform reacts to the audio; on the way out the stage dims and settles back under the closing card |
 | Footer | Notched card, strip-reveal tagline, letter-roll links, live IST clock, power level and hold-to-charge ki |
 
 Extras: fullscreen menu with circular transitions, magnetic buttons, an SV-seal cursor that draws into 一 over links, `J` for judge mode (live FPS),

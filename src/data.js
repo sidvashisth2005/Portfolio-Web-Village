@@ -9,6 +9,13 @@ export const profile = {
   location: 'Guna, Madhya Pradesh, India',
 };
 
+// LinkedIn has no public feed a site can pull from, so the live board in the 3D world shows the posts listed here
+// (newest first). Paste a post's date, its first line or two, and its link:
+//   { date: '2026-12-01', text: 'What 6,200 hackers taught me about pitching…', url: 'https://www.linkedin.com/posts/…' },
+// Until there are some, the board shows the latest honours instead.
+export const linkedinPosts = [];
+export const headline = 'Business strategist and builder';
+
 export const gallery = [
   { src: 'img/gallery/01.webp', caption: 'The HackNITR 7.0 trophy' },
   { src: 'img/gallery/04.webp', caption: 'Rank 1 · HackNITR 7.0' },
@@ -124,7 +131,7 @@ export const stats = [
   { value: 100, suffix: '%', label: 'On-time delivery leading 3 teams of 15–18', bar: 1, kanji: '隊', meaning: 'squad', type: 'Lead', rarity: 'UR', stars: 5 },
 ];
 
-// Newest first. `short` is the name on the level-up track.
+// Newest first. `short` is the name on the experience track; `skills` are the tools and practices the stage used.
 export const dojos = [
   {
     company: 'IIIT Design & Manufacturing Jabalpur',
@@ -142,6 +149,7 @@ export const dojos = [
       '30 attack variants, 5 datasets, 5 seeds (p < 0.0001), at 345,966 flows a second.',
     ],
     classChange: 'Builder → Researcher',
+    skills: ['Python', 'scikit-learn', 'XGBoost', 'Adversarial ML', 'Experiment design', 'Statistical testing'],
     stats: { str: 86, bld: 84, dat: 96, ldr: 92 },
     notes: [
       'Engineered STDA, a 4-stage gradient-free adversarial defense pipeline (Python, scikit-learn, XGBoost) that shields a 5G network intrusion detector from evasion attacks through feature quantization.',
@@ -158,6 +166,7 @@ export const dojos = [
     metric: '+30%',
     metricLabel: 'platform user base',
     classChange: 'Intern → Team Lead',
+    skills: ['Team leadership', 'Agile · Scrum', 'Product analytics', 'Feature prioritisation', 'Flutter', 'REST APIs'],
     stats: { str: 84, bld: 72, dat: 76, ldr: 90 },
     brief: [
       'Promoted to Team Lead: 3 cross-functional teams of 15–18, 100% on-time delivery with Agile and Scrum.',
@@ -176,6 +185,7 @@ export const dojos = [
     period: 'Dec 2024 – Jan 2025',
     metric: '+15%',
     metricLabel: 'ML model accuracy',
+    skills: ['Python', 'Pandas', 'EDA', 'Feature engineering', 'Classification models'],
     stats: { str: 38, bld: 64, dat: 72, ldr: 24 },
     notes: ['Improved ML classification accuracy by 15% through data cleaning, feature engineering and EDA in Python.'],
   },
@@ -187,6 +197,7 @@ export const dojos = [
     period: 'Jun – Jul 2024',
     metric: '−20%',
     metricLabel: 'code-review cycles',
+    skills: ['Modular components', 'Code review', 'Git', 'Agile delivery'],
     stats: { str: 30, bld: 60, dat: 22, ldr: 18 },
     notes: ['Cut code-review cycles by 20% by shipping 3 modular components with Agile methods.'],
   },

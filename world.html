@@ -18,11 +18,15 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="preload" href="fonts/anton-latin-b9beea.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/archivo-var-latin-258a93.woff2" as="font" type="font/woff2" crossorigin />
+  <!-- the painted signs wait for these before the village is built: fetch them alongside the script, not after it -->
+  <link rel="preload" href="fonts/big-shoulders-display-latin-832b15.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/dela-gothic-one-world-4d2655.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/azeret-mono-latin-d23708.woff2" as="font" type="font/woff2" crossorigin />
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"Person","name":"Siddhant Vashisth","url":"%VITE_SITE_URL%/world","image":"%VITE_SITE_URL%/og.jpg","jobTitle":"Business strategist and builder","description":"Final-year B.Tech CSE at JUET Guna: business development and product strategy on one side, software, ML and adversarial-ML research on the other.","alumniOf":"Jaypee University of Engineering and Technology","email":"mailto:siddhantvashisth05@gmail.com","address":{"@type":"PostalAddress","addressLocality":"Guna","addressRegion":"Madhya Pradesh","addressCountry":"IN"},"sameAs":["https://www.linkedin.com/in/siddhant-vashisth-04887b29b/","https://github.com/sidvashisth2005"],"award":["Rank 1, HackNITR 7.0","1st Runner-up, HACKSAGON 2025","Winner, University Ideathon 2024"],"knowsAbout":["Business development","Market research","Go-to-market strategy","Adversarial machine learning","Python","Flutter","ARCore","IoT"]}
   </script>
 </head>
-<body class="is-loading is-titling">
+<body class="is-loading is-titling is-fresh">
   <a class="skip" href="#w-content">Skip to content</a>
 
   <!-- 一閃: the world opens with a cut -->
@@ -43,12 +47,24 @@
   <canvas class="w-canvas" id="w-canvas" aria-hidden="true"></canvas>
 
   <header class="w-head">
-    <a class="w-seal" href="./?site=2d" aria-label="Siddhant Vashisth, the full site"><span>SV</span></a>
+    <a class="w-id" href="./?site=2d" aria-label="Siddhant Vashisth: open the full portfolio site">
+      <span class="w-seal" aria-hidden="true"><span>SV</span></span>
+      <span class="w-id__t"><b>Siddhant Vashisth</b><em>Strategist · Builder · Class of 2027</em></span>
+    </a>
     <nav class="w-nav" aria-label="Site">
-      <button class="w-pill w-pill--me" type="button" id="w-meet" data-me aria-label="Meet Siddhant: step inside his study"><span class="w-pill__kj" aria-hidden="true">人</span><span class="w-res__t">Meet Siddhant</span></button>
-      <button class="w-pill" type="button" id="w-res" data-registry aria-label="Residents: the village registry"><span class="w-pill__kj" aria-hidden="true">住</span><span class="w-res__t">Residents</span></button>
-      <button class="w-pill" type="button" id="w-roam" aria-pressed="false"><span class="w-pill__kj" aria-hidden="true">遊</span><span id="w-roam-t">Free roam</span></button>
-      <a class="w-pill w-pill--red" href="resume.pdf" download>Résumé ↓</a>
+      <button class="w-me" type="button" id="w-meet" data-me aria-label="Meet Siddhant: step inside his study"><img src="img/avatar.webp" alt="" width="34" height="34" /><span class="w-hide-s">Meet Siddhant</span></button>
+      <!-- the two ways to see the village: the guided tour, or walking it yourself -->
+      <div class="w-mode" role="group" aria-label="How to explore the village">
+        <button type="button" class="w-mode__b" id="w-tourmode" aria-pressed="true" title="Guided tour: scroll, or press play"><span class="w-mode__ic" aria-hidden="true">道</span><span class="w-hide-s">Tour</span></button>
+        <button type="button" class="w-mode__b" id="w-roam" aria-pressed="false" title="Free roam: walk anywhere in the village"><span class="w-mode__ic" aria-hidden="true">遊</span><span id="w-roam-t">Free roam</span><i class="w-new" id="w-new" aria-hidden="true">New</i></button>
+      </div>
+      <button class="w-icon" type="button" id="w-sound" aria-pressed="false" aria-label="Village sound" title="Village sound: wind, birds, the temple bell">
+        <svg class="w-icon__off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M23 9l-6 6M17 9l6 6"/></svg>
+        <svg class="w-icon__on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+      </button>
+      <button class="w-pill w-pill--index" type="button" id="w-toc-btn" aria-expanded="false" aria-controls="w-toc"><span class="w-burger" aria-hidden="true"><i></i><i></i><i></i></span><span class="w-hide-s">Index</span></button>
+      <a class="w-pill w-pill--cv" href="resume.pdf" download aria-label="Download résumé"><span class="w-hide-s">Résumé</span><span class="w-cv" aria-hidden="true">CV</span> ↓</a>
+      <a class="w-pill w-pill--red" href="mailto:siddhantvashisth05@gmail.com" data-scroll-open>Hire me <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
 
@@ -59,10 +75,16 @@
       <h1 class="w-name" id="w-name"><span>Siddhant</span><span>Vashisth</span></h1>
       <p class="w-lede">Business strategist and builder. I turn raw market signal into products and pitches across AgriTech, AR and AI.</p>
       <div class="w-ctas">
-        <a class="w-pill w-pill--red w-pill--lg" href="mailto:siddhantvashisth05@gmail.com" data-scroll-open>Hire me ↗</a>
-        <a class="w-pill w-pill--lg" href="#w-content" data-go="end">Enter the arc ↓</a>
+        <button class="w-pill w-pill--red w-pill--lg" type="button" data-play>▶ Play the tour</button>
+        <a class="w-pill w-pill--lg" href="mailto:siddhantvashisth05@gmail.com" data-scroll-open>Hire me ↗</a>
       </div>
-      <p class="label muted w-hint">Scroll or tap the gate to travel<span class="w-fine"> · or press <kbd>Free roam</kbd> to explore</span></p>
+      <!-- how to explore, in one quiet line: scroll, or walk it yourself -->
+      <ul class="w-ways" aria-label="Ways to explore">
+        <li><button type="button" data-next><span class="w-ways__ic w-ways__ic--scroll" aria-hidden="true"><i></i></span><span class="w-ptr">Scroll to walk</span><span class="w-tch">Swipe to walk</span></button></li>
+        <li><button type="button" data-roam><span class="w-ways__ic" aria-hidden="true">遊</span>Free roam</button></li>
+      </ul>
+      <!-- said up front, so the walk has somewhere to go: the end of the path opens part 2 -->
+      <p class="w-tease">Part 1 of 2 <i aria-hidden="true"></i> Part 2 waits at the end</p>
     </section>
 
     <section class="w-panel w-panel--center" data-key="welcome" aria-label="Welcome">
@@ -73,16 +95,15 @@
     </section>
 
     <section class="w-panel w-panel--left" data-key="about" aria-label="About">
-      <p class="label label--red">中 · At the heart of the village</p>
-      <h2 class="w-h2">Strategist. Builder. Final year.</h2>
-      <p class="w-lede w-hide-m">Final-year B.Tech CSE at JUET Guna. Research intern in adversarial ML at IIITDM Jabalpur, sole pitcher on six-plus hackathon stages, Team Lead of three 15–18 person teams at 19, and host of a podcast about all of it.</p>
+      <p class="label label--red">本部 · Headquarters</p>
+      <h2 class="w-h2">I find the market, then build for it.</h2>
+      <p class="w-lede w-hide-m">Final-year CSE at JUET Guna. Research intern at IIITDM, team lead at 19.</p>
       <ul class="w-facts">
-        <li><b>Rank 1</b><span>of 6,200+ at HackNITR 7.0</span></li>
-        <li><b>0%</b><span>attack success on my 5G defense (was 100%)</span></li>
-        <li><b>Q4 2026</b><span>open to BD, growth and product roles</span></li>
+        <li><b>#1</b><span>of 6,200+ at HackNITR 7.0</span></li>
+        <li><b>0%</b><span>attacks that beat my 5G defense</span></li>
+        <li><b>2026</b><span>free from Q4</span></li>
       </ul>
-      <div class="w-ctas"><button class="w-pill w-pill--red w-pill--lg" type="button" data-me>Step inside my study ↗</button></div>
-      <p class="label muted w-hide-m">Or tap the headquarters: it’s where I work</p>
+      <div class="w-ctas"><button class="w-pill w-pill--red" type="button" data-me>Step inside ↗</button></div>
     </section>
 
     <section class="w-panel w-panel--right" data-key="monument" aria-label="The monument">
@@ -104,14 +125,6 @@
       <p class="label muted">HackNITR 7.0 · 20+ countries · sole presenter</p>
     </section>
 
-    <section class="w-panel w-panel--end" data-key="end" aria-label="More of the arc">
-      <p class="label">The rest of the arc</p>
-      <h2 class="w-h2">The full story is one jump away.</h2>
-      <div class="w-ctas">
-        <a class="w-pill w-pill--red w-pill--lg w-pill--wide" href="./?site=2d">Open the full site ↗</a>
-        <a class="w-pill w-pill--lg" href="mailto:siddhantvashisth05@gmail.com">Email me</a>
-      </div>
-    </section>
   </main>
 
   <!-- the film: letterbox bars, a caption for every shot, a title card for every chapter -->
@@ -131,9 +144,45 @@
 
   <nav class="w-travel" id="w-travel" aria-label="Travel to a place" hidden></nav>
   <div class="w-roamhint" id="w-roamhint" hidden>
-    <p class="label"><kbd>W A S D</kbd> move · drag to look · <kbd>Space</kbd> / <kbd>Shift</kbd> up / down · <kbd>Esc</kbd> back to the path</p>
+    <p class="label"><span class="w-ptr"><kbd>W A S D</kbd> move · drag to look · <kbd>Space</kbd> / <kbd>Shift</kbd> up / down · <kbd>Esc</kbd> back to the tour</span><span class="w-tch">Stick to walk · drag to look · ▲ ▼ to fly</span></p>
   </div>
-  <div class="w-progress" aria-hidden="true"><i id="w-prog"></i></div>
+  <!-- free roam on touch screens: a stick to walk, two buttons to rise and sink -->
+  <div class="w-pad" id="w-pad" hidden aria-hidden="true">
+    <div class="w-stick" id="w-stick"><i></i></div>
+    <div class="w-fly"><button type="button" data-fly="1">▲</button><button type="button" data-fly="-1">▼</button></div>
+  </div>
+  <!-- 目次 · the portfolio at a glance: everything in two taps, and a way to any place in the village -->
+  <aside class="w-toc" id="w-toc" aria-labelledby="w-toc-h" hidden data-lenis-prevent>
+    <div class="w-toc__scrim" data-index-close></div>
+    <div class="w-toc__box">
+      <div class="w-toc__top">
+        <p class="label label--red" id="w-toc-h">The portfolio at a glance</p>
+        <button class="wdlg__x" type="button" data-index-close aria-label="Close the index">✕</button>
+      </div>
+      <div class="w-toc__me">
+        <img src="img/hero-cutout.webp" alt="Siddhant Vashisth" width="88" height="88" loading="lazy" />
+        <div><h2>Siddhant Vashisth</h2><p>Business strategist and builder. Final-year B.Tech CSE at JUET Guna; open to BD, growth and product roles from Q4 2026.</p></div>
+      </div>
+      <div class="w-toc__acts">
+        <a class="w-pill w-pill--red" href="mailto:siddhantvashisth05@gmail.com" data-scroll-open>Hire me ↗</a>
+        <a class="w-pill" href="resume.pdf" download>Résumé ↓</a>
+        <button class="w-pill" type="button" data-me>Meet me ↗</button>
+        <a class="w-pill w-pill--full" href="./?site=2d">Full 2D portfolio ↗</a>
+      </div>
+      <nav aria-label="Places in the village"><ol class="w-toc__list" id="w-toc-list"></ol></nav>
+      <p class="w-toc__foot label muted">Keys: <kbd>↓</kbd> next · <kbd>↑</kbd> back · <kbd>P</kbd> play · <kbd>I</kbd> index · <kbd>R</kbd> free roam</p>
+    </div>
+  </aside>
+  <!-- the journey: every chapter on one bar (tap to go there), and the tour's controls -->
+  <div class="w-journey" id="w-journey">
+    <nav class="w-map" id="w-map" aria-label="Chapters"><i class="w-map__fill" id="w-prog" aria-hidden="true"></i></nav>
+    <div class="w-ctl" role="group" aria-label="Tour controls">
+      <button type="button" class="w-ctl__b" id="w-prev" aria-label="Previous shot" title="Previous shot (↑)">‹</button>
+      <button type="button" class="w-ctl__b w-ctl__play" id="w-play-tour" aria-pressed="false" aria-label="Play the tour" title="Play the tour (P)"><span class="w-ctl__pi" aria-hidden="true"></span><span class="w-ctl__t">Play</span></button>
+      <button type="button" class="w-ctl__b w-ctl__next" id="w-next" aria-label="Next shot" title="Next shot (↓ or space)">›</button>
+      <button type="button" class="w-ctl__b w-ctl__end" id="w-end" aria-label="Skip to the end" title="Skip to the end (End)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l7 7-7 7M12 5l7 7-7 7"/></svg></button>
+    </div>
+  </div>
 
   <noscript><p class="w-noscript">This 3D world needs JavaScript. <a href="./?site=2d">Open the full site</a>.</p></noscript>
   <script type="module" src="/src/world/main.js"></script>

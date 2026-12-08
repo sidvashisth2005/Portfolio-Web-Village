@@ -1,6 +1,6 @@
 // Section markup built from data.js. The build prerenders it into index.html, so the content is in the HTML
 // for first paint and for search engines; main.js only fills containers that are still empty (dev server).
-import { gallery, moves, stats, dojos, awards, leadership, episodes, statNames } from './data.js';
+import { gallery, moves, stats, dojos, awards, leadership, episodes } from './data.js';
 
 export const NUMERALS = ['壱', '弐', '参', '肆'];
 
@@ -65,12 +65,12 @@ export function contentHTML() {
       <p class="lvl__ep"><span>Stage ${String(i + 1).padStart(2, '0')}</span><span>${d.period}</span><span>${d.where}</span></p>
       <h3 class="lvl__co">${d.name || d.company.replace(/ Pvt\. Ltd\./, '')}</h3>
       <p class="lvl__role">${d.role}</p>
-      ${d.classChange ? `<p class="lvl__class"><span>Class change</span>${d.classChange}</p>` : ''}
+      ${d.classChange ? `<p class="lvl__class"><span>Growth</span>${d.classChange}</p>` : ''}
       <p class="lvl__metric"><b>${d.metric}</b><span>${d.metricLabel}</span></p>
       <ul class="lvl__notes">${(d.brief || d.notes).map((n) => `<li>${n}</li>`).join('')}</ul>
     </article>`).join(''),
-    'lvl-stats': statNames.map((st) => `
-    <li data-k="${st.key}"><span class="lvl__sn">${st.short}<small>${st.label}</small></span><span class="lvl__bar"><i></i></span><b class="lvl__sv">0</b><em class="lvl__gain"></em></li>`).join(''),
+    'lvl-skills': stages.map((d, i) => `
+    <ul class="lvl__skills${i === 0 ? ' is-on' : ''}" data-i="${i}">${(d.skills || []).map((s) => `<li>${s}</li>`).join('')}</ul>`).join(''),
     'lvl-track': stages.map((d, i) => `
     <li><button type="button" data-i="${i}"${i === 0 ? ' aria-current="step"' : ''}><span class="lvl__dot">${NUMERALS[i]}</span><span class="lvl__tn">${d.short || d.company}</span><span class="lvl__ty">${d.period.replace(/.*(\d{4})$/, '$1')}</span></button></li>`).join(''),
     'awards': awards.map((a) => `

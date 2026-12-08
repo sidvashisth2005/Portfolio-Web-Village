@@ -39,10 +39,10 @@ export function initPodcast() {
   audio.addEventListener('timeupdate', () => { bar.style.width = `${(audio.currentTime / (audio.duration || 1)) * 100}%`; });
 
   function size() {
-    const r = canvas.getBoundingClientRect();
+    // the layout size, not the on-screen one: the player is scaled while it animates in
     const d = Math.min(window.devicePixelRatio, 2);
-    canvas.width = Math.max(1, r.width * d);
-    canvas.height = Math.max(1, r.height * d);
+    canvas.width = Math.max(1, canvas.offsetWidth * d);
+    canvas.height = Math.max(1, canvas.offsetHeight * d);
   }
   size();
   window.addEventListener('resize', size);

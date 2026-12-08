@@ -10,9 +10,14 @@ export const json = (data, status = 200, headers = {}) =>
 
 export const fail = (status, error, extra = {}) => json({ ok: false, error, ...extra }, status);
 
+// The address the platform itself saw first: Vercel sets x-real-ip (and x-vercel-forwarded-for) from the connection,
+// while the first entry of x-forwarded-for can be written by the client, which would let anyone dodge the rate limits
+// by sending a new made-up address with each request.
 export function clientIp(req) {
+  const own = req.headers.get('x-real-ip') || req.headers.get('x-vercel-forwarded-for');
+  if (own) return own.split(',')[0].trim();
   const xf = req.headers.get('x-forwarded-for');
-  return (xf ? xf.split(',')[0] : req.headers.get('x-real-ip') || '0.0.0.0').trim();
+  return (xf ? xf.split(',').pop() : '0.0.0.0').trim();
 }
 
 // IPs are never stored, only a salted hash
