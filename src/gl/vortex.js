@@ -75,8 +75,9 @@ export function createVortex(canvas, textures, fallerTex, shared) {
 
   // vis: 0..1, how present the spiral is. It gathers in as the section arrives and scatters before it leaves, so the
   // photos never slide in or out with the page's edge cutting through them.
-  const state = adopt(shared, { progress: 0, current: 0, vis: 1 });
+  const state = adopt(shared, { progress: 0, current: 0, vis: 1, end: 0 });
   state.v = state.vis;
+  let endS = 0; // the ending, eased like the rest
   function resize() {
     fitRenderer(renderer, camera, canvas);
     tower.scale.setScalar(window.innerWidth < 900 ? 0.72 : 1);
@@ -102,13 +103,17 @@ export function createVortex(canvas, textures, fallerTex, shared) {
       if (v < 0.002) { renderer.clear(); return; }
       tower.rotation.y = p * Math.PI * 3.2 + time * 0.05 - (1 - e) * 2.4;
       const lift = p * LIFT;
-      for (const pv of pivots) pv.position.y = wrap(pv.userData.base + lift);
-      fallerGroup.position.set(Math.sin(p * 9 + time * 0.6) * 0.35, Math.sin(time * 1.2) * 0.2 - 0.3, 0.6);
-      fallerGroup.rotation.set(Math.sin(time * 0.7) * 0.08, Math.sin(p * 6) * 0.25, Math.sin(time * 0.9 + p * 4) * 0.12);
+      // the ending: the helix rises up and out of the frame for good (no wrapping round), then he steps forward
+      endS += (state.end - endS) * (1 - Math.exp(-dt * 6));
+      const sm = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+      const rise = sm(endS / 0.7) * 24, pop = sm((endS - 0.3) / 0.7), calm = 1 - pop;
+      for (const pv of pivots) pv.position.y = wrap(pv.userData.base + lift) + rise;
+      fallerGroup.position.set(Math.sin(p * 9 + time * 0.6) * 0.35 * calm, (Math.sin(time * 1.2) * 0.2 - 0.3) * calm + pop * 0.2, 0.6 + pop * 3.2);
+      fallerGroup.rotation.set(Math.sin(time * 0.7) * 0.08 * calm, Math.sin(p * 6) * 0.25 * calm + Math.sin(time * 0.8) * 0.06 * pop, Math.sin(time * 0.9 + p * 4) * 0.12 * calm);
       const k = (window.innerWidth < 900 ? 0.72 : 1) * (0.55 + 0.45 * e);
       tower.scale.setScalar(k);
       tower.position.y = -(1 - e) * 3;
-      fallerGroup.scale.setScalar((window.innerWidth < 900 ? 0.62 : 0.9) * e);
+      fallerGroup.scale.setScalar((window.innerWidth < 900 ? 0.62 : 0.9) * e * (1 + pop * 0.12));
       renderer.render(scene, camera);
     },
   };

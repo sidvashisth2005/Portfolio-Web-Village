@@ -456,34 +456,40 @@ async function setupScroll({ scrollTo }) {
   // VORTEX: pinned spiral, header lifts away, counter climbs
   const counter = $('#vortex-count');
   if (!reduce) {
-    let vIn = 0;
-    const SPIN = mobile ? 1800 : 3200; // the spiral's own stretch of scroll
-    const vStage = $('.vortex__sticky');
-    // the sections from here on stack: each one is pinned a screen longer while the next rises over it like a
-    // card laid on top, so there's never an empty frame between them and nothing has to vanish first
+    // The spiral in three acts: it gathers behind the title as the section arrives, turns through the archive, then
+    // ends: the whole helix rises away and Siddhant, left alone in the middle, steps forward out of it. Only then
+    // does the pin let go and the podcast follow on below, in the page's own flow (nothing slides over the spiral).
+    let enter = 0, inPin = 0;
+    const SPIN = mobile ? 1800 : 3200; // the turning
+    const END = mobile ? 800 : 1100; // the ending
+    const cl = gsap.utils.clamp(0, 1);
+    const gather = () => { S.vortex.vis = Math.max(enter * 0.55, inPin); };
+    // the closing card still lays itself over the podcast (see the pull before the footer)
     const pull = () => $$('.stack-pull').forEach((el) => (el.style.marginTop = `${-window.innerHeight}px`));
     pull();
     ScrollTrigger.addEventListener('refreshInit', pull);
+    S.vortex.vis = 0;
     ScrollTrigger.create({
-      trigger: '#flashbacks', pinSpacer: '#sp-flashbacks', start: 'top top', end: () => `+=${SPIN + window.innerHeight}`, pin: true, anticipatePin: 1, scrub: true, invalidateOnRefresh: true,
+      trigger: '#sp-flashbacks', start: 'top 45%', end: 'top top', invalidateOnRefresh: true,
+      onUpdate: (self) => { enter = self.progress; gather(); },
+      onLeaveBack: () => { enter = 0; inPin = 0; gather(); },
+    });
+    ScrollTrigger.create({
+      trigger: '#flashbacks', pinSpacer: '#sp-flashbacks', start: 'top top', end: () => `+=${SPIN + END}`, pin: true, anticipatePin: 1, scrub: true, invalidateOnRefresh: true,
       onUpdate: (self) => {
-        const cl = gsap.utils.clamp(0, 1), s = self.scroll() - self.start;
-        const p = cl(s / SPIN), cover = cl((s - SPIN) / window.innerHeight);
+        const s = self.scroll() - self.start;
+        const p = cl(s / SPIN), end = cl((s - SPIN) / END);
         S.vortex.progress = p;
+        S.vortex.end = end;
         counter.textContent = Math.round(p * 6199).toLocaleString('en-IN');
-        const head = $('#vortex-head');
-        // one thing at a time: the title holds the stage alone, lifts away, and only then does the spiral gather
-        head.style.opacity = 1 - cl(p / 0.08);
-        head.style.transform = `translateX(-50%) translateY(${-cl(p / 0.08) * 90}px)`;
-        vIn = cl((p - 0.085) / 0.14); // only once the title has gone: never the two at once
-        S.vortex.vis = vIn;
-        // the spiral keeps turning to the end; as the podcast slides up over it, it settles back into the dark
-        vStage.style.opacity = (1 - 0.7 * cover).toFixed(3);
-        vStage.style.transform = cover ? `scale(${(1 - 0.06 * cover).toFixed(4)})` : '';
+        // the title holds while the spiral comes together behind it, then lifts away
+        const h = cl((p - 0.05) / 0.09), head = $('#vortex-head');
+        head.style.opacity = 1 - h;
+        head.style.transform = `translateX(-50%) translateY(${-h * 90}px)`;
+        inPin = 0.55 + 0.45 * cl(p / 0.1);
+        gather();
       },
     });
-    S.vortex.vis = 0;
-    ScrollTrigger.create({ trigger: '#sp-flashbacks', start: 'top top', onLeaveBack: () => { vIn = 0; S.vortex.vis = 0; } });
     gsap.fromTo('#vortex-head > *', { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, ease: 'none', immediateRender: false, scrollTrigger: { trigger: '#sp-flashbacks', start: 'top 35%', end: 'top top', scrub: 0.4 } });
   } else if (webgl) S.vortex.progress = 0.3;
 
