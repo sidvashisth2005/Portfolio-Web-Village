@@ -691,7 +691,7 @@ function setupMisc() {
   const toast = (msg, ms = 3200) => { const t = $('#toast'); t.textContent = msg; t.classList.add('is-on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('is-on'), ms); };
   // arriving from the end of the 3D village: this site is the surprise it promised at the start
   if (new URLSearchParams(location.search).get('from') === 'world') {
-    setTimeout(() => toast('🎁 Surprise unlocked: the full story, in every detail. Scroll on.', 6000), 1200);
+    setTimeout(() => toast('Part 2 · the full portfolio', 4500), 1200);
     const q = location.search.replace(/[?&]from=world/, '').replace(/^&/, '?');
     history.replaceState(history.state, '', location.pathname + q + location.hash);
   }

@@ -398,6 +398,7 @@ function updatePanels(p) {
     const on = p >= x.r[0] && p < x.r[1];
     if (on !== x.on) {
       x.on = on; x.el.classList.toggle('is-on', on);
+      document.body.classList.toggle('has-panel', panels.some((y) => y.on));
       // reaching the last panel opens the gift on the chapter bar, and it stays open
       if (on && x.el.dataset.key === 'end' && !unwrapped) { unwrapped = true; document.body.classList.add('is-unwrapped'); }
     }
@@ -723,7 +724,7 @@ CHAPTERS.forEach(([key, kj, title], c) => {
   map.insertAdjacentHTML('beforeend', `<button type="button" class="w-map__ch" style="flex:${b - a} 1 0" data-ch="${c}" aria-label="Chapter ${c + 1}: ${title}"><span><b lang="ja">${kj}</b>${title}</span></button>`);
 });
 // ...and at its far end, the surprise: wrapped until you get there
-map.insertAdjacentHTML('beforeend', '<button type="button" class="w-map__gift" data-gift aria-label="The surprise at the end of the path"><i aria-hidden="true">🎁</i><span>A surprise · at the end</span></button>');
+map.insertAdjacentHTML('beforeend', '<button type="button" class="w-map__gift" data-gift aria-label="Part 2, at the end of the path"><span>Part 2</span></button>');
 const marks = [...map.querySelectorAll('.w-map__ch')];
 map.addEventListener('click', (e) => {
   if (e.target.closest('[data-gift]')) { playTour(false); fly(N); return; }
@@ -827,7 +828,7 @@ idx.addEventListener('click', (e) => {
 const ffEl = document.createElement('div');
 ffEl.className = 'w-ff';
 ffEl.setAttribute('role', 'status');
-ffEl.innerHTML = '<span class="w-ff__ic" aria-hidden="true">⏩</span><span>Fast-forwarding to the end, where the form is</span><button type="button" class="w-ff__skip">Skip</button>';
+ffEl.innerHTML = '<span class="w-ff__ic" aria-hidden="true"></span><span>Taking you to the contact form</span><button type="button" class="w-ff__skip">Skip</button>';
 document.body.append(ffEl);
 let ffDone = null;
 function hireMe(open) {
@@ -861,7 +862,7 @@ ffEl.querySelector('.w-ff__skip').addEventListener('click', () => {
 const portal = document.createElement('div');
 portal.className = 'w-portal';
 portal.setAttribute('aria-hidden', 'true');
-portal.innerHTML = '<i class="w-portal__ring"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" pathLength="1"/></svg><b>🎁</b></i><span><b>Entering Part 2</b><em>keep going…</em></span>';
+portal.innerHTML = '<i class="w-portal__ring"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" pathLength="1"/></svg><b>2</b></i><span><b>Entering Part 2</b><em>keep going</em></span>';
 document.body.append(portal);
 let push = 0, pushAt = 0, leaving = false;
 const atEnd = () => !roaming && !inside && !ffOn && !idxOpen && progress >= 0.999 && smooth > 1 - 0.1 / N && !document.querySelector('.wdlg:not([hidden])');
