@@ -17,6 +17,7 @@ import { createRoom } from './room.js';
 import { initResidents } from './residents.js';
 import { initFounder } from './founder.js';
 import { buildLife } from './life.js';
+import { buildAtmos } from './atmos.js';
 import { panelsHTML, wirePanels, PHOTO_SHOTS } from './panels.js';
 import { guard } from '../ui/guard.js';
 import { initScroll } from './scroll.js';
@@ -74,7 +75,7 @@ scene.add(sun, new THREE.HemisphereLight(0xffa98a, 0x3a3a5a, 1.1), new THREE.Amb
 
 const portrait = new Promise((res, rej) => new THREE.TextureLoader().load(mobile ? 'img/hero-ink-m.webp' : 'img/hero-ink.webp', (t) => { t.colorSpace = THREE.SRGBColorSpace; res(t); }, undefined, rej));
 
-let land, village, arena, leaves, places, quarter, life;
+let land, village, arena, leaves, places, quarter, life, atmos;
 async function build() {
   // painted signs use the site's fonts, so wait for them first
   await Promise.all([
@@ -95,6 +96,7 @@ async function build() {
   quarter = await buildQuarter(scene, { mobile });
   life = buildLife(scene, { mobile });
   leaves = buildLeaves(scene, { mobile });
+  atmos = buildAtmos(scene, { mobile, heightAt, colliders: village?.colliders });
   setLoad(0.82);
   resize();
   railPose(0, camera.position, camera.quaternion);
@@ -864,6 +866,7 @@ function frame(now) {
   quarter?.update(t);
   life?.update(t, camera.position);
   leaves?.update(t, camera.position);
+  atmos?.update(t);
   post.render(scene, camera, t);
   requestAnimationFrame(frame);
 }

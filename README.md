@@ -65,6 +65,25 @@ Twenty-four townhouses on a terrace outside the village's south-west wall, a sto
 - **Without Redis** (local dev, a static preview) the quarter still works, kept in that browser only, and says so.
 - The shared rules (plots, palettes, limits, validation) live in `src/registry.js`, read by both the page and the API.
 
+## Finding the way in the village
+
+The world is built to explain itself, so a visitor never has to guess what to do:
+
+- **Three ways in**, named on the opening shot as buttons: **Scroll** (walk the path shot by shot), **Play** (the
+  tour plays itself like a film, about four minutes, holding each shot long enough to read; any wheel, swipe or key
+  takes control back) and **Free roam** (walk anywhere: WASD and drag, or on touch a stick and rise / sink buttons).
+- **The header** says who this is, shows Siddhant's face on *Meet Siddhant*, and puts **Tour / Free roam** on one
+  two-sided switch (Free roam wears a *New* badge until it's tried).
+- **The chapter map** in the lower letterbox: every chapter is a mark (tap to go there, hover for its name), with
+  back / play / next beside it.
+- **The index** (目次): the portfolio at a glance (who, Hire me, résumé, the full 2D site) and every chapter,
+  project, internship and award as a button. Long jumps cut through black instead of racing along the rail.
+- **Keys:** ↓ / space next, ↑ back, Home / End, `P` play, `I` index, `R` free roam, `M` sound.
+- **Sound** (`src/world/ambience.js`): wind, birds, crickets, a temple bell and the stadium crowd, synthesized with
+  Web Audio and mixed by where the camera is. Off until asked for, then remembered.
+- **The air** (`src/world/atmos.js`): smoke from the houses' vents and fireflies over the fields, moved entirely on
+  the GPU.
+
 ## The strategist's study (書斎)
 
 The headquarters is Siddhant's own house. Tap it at its shots (or in Free roam), press **Meet Siddhant** in the
