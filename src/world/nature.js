@@ -63,6 +63,7 @@ export function buildForest(scene, { mobile, heightAt }) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
   kinds.forEach((geo, k) => {
     const im = new THREE.InstancedMesh(geo, mat, spots[k].length);
+    im.castShadow = im.receiveShadow = true;
     spots[k].forEach(([x, y, z, s, a], i) => {
       m4.compose(new THREE.Vector3(x, y - 0.5, z), q.setFromAxisAngle(up, a), new THREE.Vector3(s, s * (0.9 + r() * 0.3), s));
       im.setMatrixAt(i, m4);

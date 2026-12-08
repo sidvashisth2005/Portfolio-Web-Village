@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng, Bins, box, cyl, sphere, place, paint, metric, roofTiles, latticeTex, breathe } from './kit.js';
-import { toon, triToon, glow, textTexture } from './toon.js';
-import { plaster, wood, stone, paving } from './textures.js';
+import { rng, Bins, box, cyl, sphere, place, paint, metric, breathe } from './kit.js';
+import { buildingMaterials, paved } from './materials.js';
+import { toon, glow, textTexture } from './toon.js';
 import { machiya } from './house.js';
 import { LAYOUT, heightAt } from './land.js';
 import { PLOTS, NOREN, ROOFS } from '../registry.js';
@@ -53,11 +53,11 @@ export async function buildQuarter(scene, { mobile }) {
   const lawn = new THREE.Mesh(new THREE.PlaneGeometry(150, 112).rotateX(-Math.PI / 2), toon(0x6f8f3a));
   lawn.position.set(4, 0.03, 0);
   g.add(lawn);
-  const pave = triToon(paving(), 0.09, { vertexColors: false, color: 0xd9c4a4 });
+  const pave = paved(0xd9c4a4);
   [[-LANE, 8, 112, 4], [LANE, 8, 112, 4]].forEach(([z, wd, len, x]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(len, wd).rotateX(-Math.PI / 2), pave); m.position.set(x, 0.06, z); g.add(m); });
   const cross = new THREE.Mesh(new THREE.PlaneGeometry(8, 60).rotateX(-Math.PI / 2), pave);
   cross.position.set(60, 0.06, 0);
-  const plaza = new THREE.Mesh(new THREE.CircleGeometry(15, 40).rotateX(-Math.PI / 2), triToon(paving(), 0.09, { vertexColors: false, color: 0xe2d2b4 }));
+  const plaza = new THREE.Mesh(new THREE.CircleGeometry(15, 40).rotateX(-Math.PI / 2), paved(0xe2d2b4));
   plaza.position.set(72, 0.07, 0);
   const entry = new THREE.Mesh(new THREE.PlaneGeometry(20, 7).rotateX(-Math.PI / 2), pave);
   entry.position.set(90, 0.065, 0);
@@ -179,7 +179,7 @@ export async function buildQuarter(scene, { mobile }) {
   const merge = (list) => { const ranges = new Array(PLOTS).fill(null).map(() => []); let n = 0; list.forEach(([id, geo, lit]) => { const c = geo.attributes.position.count; ranges[id].push([n, c, lit]); n += c; }); return { geo: mergeGeometries(list.map((x) => x[1]), false), ranges }; };
   const R = merge(roofs);
   const roofBase = R.geo.attributes.color.array.slice();
-  const roofMesh = new THREE.Mesh(R.geo, toon(0xffffff, { vertexColors: true, map: roofTiles() }));
+  const roofMesh = new THREE.Mesh(R.geo, buildingMaterials({ ground: Q.y }).roof);
   // noren: their uv moved into each plot's cell of the atlas
   norens.forEach(([id, geo]) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, ...cell(id, uv.getX(i), uv.getY(i))); });
   const norenCv = document.createElement('canvas');
@@ -231,13 +231,8 @@ export async function buildQuarter(scene, { mobile }) {
     lights.forEach(([x, y, z, s], i) => { m4.compose(new THREE.Vector3(x, y, z), q.identity(), new THREE.Vector3(s, s, s)); lg.setMatrixAt(i, m4); });
     g.add(lg);
   }
-  const mats = {
-    plaster: triToon(plaster(), 0.16), wood: triToon(wood(), 0.32), stone: triToon(stone(), 0.2), tank: toon(0xffffff, { vertexColors: true }),
-    roof: toon(0xffffff, { vertexColors: true, map: roofTiles() }), glass: toon(0x2a2430), lit: glow(0xffc070),
-    lattice: toon(0xffffff, { vertexColors: true, map: latticeTex(), alphaTest: 0.5 }), cloth: toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }),
-  };
   await breathe();
-  bins.build(mats, g);
+  bins.build(buildingMaterials({ ground: Q.y }), g);
 
   // ---------- painting the registry onto the quarter ----------
   const col = new THREE.Color();

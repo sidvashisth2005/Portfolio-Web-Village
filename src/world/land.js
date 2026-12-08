@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { fbm, smooth, rng, Bins, box, paint, place, gableRoof, roofTiles, breathe } from './kit.js';
-import { toon, triToon, textTexture } from './toon.js';
-import { plaster, wood, stone, grass, rock } from './textures.js';
+import { fbm, smooth, rng, Bins, box, paint, place, gableRoof, breathe } from './kit.js';
+import { buildingMaterials } from './materials.js';
+import { triToon, textTexture } from './toon.js';
+import { grass, rock } from './textures.js';
 
 let fine = null;
 function fineSteps() {
@@ -283,10 +284,8 @@ export async function buildLand(scene, { mobile, sunDir }) {
     bins.addAll(gableRoof(3, segL, 1.4, 0.8, 0x4a4552).map((p) => ['roof', p]), m);
   }
 
-  const mats = {
-    stone: triToon(stone(), 0.2), plaster: triToon(plaster(), 0.14), wood: triToon(wood(), 0.32),
-    red: triToon(wood(), 0.32), roof: toon(0xffffff, { vertexColors: true, map: roofTiles() }),
-  };
+  const bm = buildingMaterials();
+  const mats = { stone: bm.stone, plaster: bm.plaster, wood: bm.wood, red: bm.wood, roof: bm.roof };
   bins.build(mats, g);
   return { group: g, mats, update: (t) => updates.forEach((f) => f(t)) };
 }

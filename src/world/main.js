@@ -18,6 +18,7 @@ import { initResidents } from './residents.js';
 import { initFounder } from './founder.js';
 import { buildLife } from './life.js';
 import { buildAtmos } from './atmos.js';
+import { duskEnvironment } from './materials.js';
 import { panelsHTML, wirePanels, PHOTO_SHOTS } from './panels.js';
 import { guard } from '../ui/guard.js';
 import { initScroll } from './scroll.js';
@@ -65,13 +66,71 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xd8704e, mobile ? 320 : 420, mobile ? 1500 : 1900);
 const camera = new THREE.PerspectiveCamera(mobile ? 60 : 48, 1, 0.5, 4000);
-const post = createPost(renderer);
+const post = createPost(renderer, { ao: soft ? 8 : mobile ? 6 : 12 });
 
 // a low sun in the west-north-west: long warm light, cool violet shade
 const sunDir = new THREE.Vector3(-0.62, 0.2, -0.5).normalize();
-const sun = new THREE.DirectionalLight(0xffc49a, 2.6);
-sun.position.copy(sunDir).multiplyScalar(500);
-scene.add(sun, new THREE.HemisphereLight(0xffa98a, 0x3a3a5a, 1.1), new THREE.AmbientLight(0x6a4a6a, 0.35));
+// (the light itself comes from a little higher than the sun's disc in the sky, so the shadows it casts are long but
+// still fall within a street's width of the house that casts them)
+const lightDir = new THREE.Vector3(-0.62, 0.34, -0.5).normalize();
+const sun = new THREE.DirectionalLight(0xffc49a, 3.2);
+sun.position.copy(lightDir).multiplyScalar(500);
+scene.add(sun, new THREE.HemisphereLight(0xffa98a, 0x3a3a5a, 0.85), new THREE.AmbientLight(0x6a4a6a, 0.28));
+// the buildings are lit like real ones: the dusk sky reflected in their glass and tiles, and fill light from it
+scene.environment = duskEnvironment(renderer, sunDir);
+scene.environmentIntensity = 0.35;
+
+// The sun's shadows: long, at this hour. One shadow map that travels with the camera, covering the ground ahead
+// of it (wider the higher the camera flies), snapped to whole texels so the edges don't crawl as it moves. It is
+// redrawn only when that window moves, and now and then for the things that move on their own. Not on a machine
+// drawing in software (?hq forces them, to test).
+const SHADOWS = !soft || /[?&]hq\b/.test(location.search);
+if (/[?&]hq\b/.test(location.search)) window.__w = { renderer, scene, sun, camera, lights: scene.children.filter((o) => o.isLight) };
+const shadow = (() => {
+  if (!SHADOWS) return { update() {} };
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  const size = mobile ? 1024 : 2048;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(size, size);
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.5;
+  sun.shadow.radius = 3;
+  const sc = sun.shadow.camera;
+  sc.near = 10; sc.far = 1800;
+  scene.add(sun.target);
+  const fwd = new THREE.Vector3(), c = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  const right = new THREE.Vector3().crossVectors(up, lightDir).normalize(), lup = new THREE.Vector3().crossVectors(lightDir, right).normalize();
+  let key = '', n = 0, f = 0;
+  return {
+    every: mobile ? 2 : 1, // redraw at most every this many frames (more, on a device that struggles: see adapt())
+    update() {
+      if (++f % this.every) return;
+      camera.getWorldDirection(fwd);
+      // the window: half-width from the camera's height, in steps (so it changes size rarely)
+      const want = THREE.MathUtils.clamp(55 + camera.position.y * 1.3, 60, mobile ? 220 : 320);
+      const half = Math.pow(1.25, Math.ceil(Math.log(want) / Math.log(1.25)));
+      fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1); fwd.normalize();
+      c.copy(camera.position).addScaledVector(fwd, half * 0.55);
+      c.y = Math.max(0, camera.position.y - 40) * 0.3;
+      // snap the centre to the shadow map's texels, in the light's own frame
+      const tex = (2 * half) / size;
+      const a = Math.round(c.dot(right) / tex) * tex, b = Math.round(c.dot(lup) / tex) * tex, d = c.dot(lightDir);
+      c.copy(right).multiplyScalar(a).addScaledVector(lup, b).addScaledVector(lightDir, d);
+      const k = `${a.toFixed(2)}|${b.toFixed(2)}|${half}`;
+      if (k !== key || ++n > 8) {
+        key = k; n = 0;
+        sc.left = sc.bottom = -half; sc.right = sc.top = half;
+        sc.updateProjectionMatrix();
+        sun.target.position.copy(c);
+        sun.position.copy(c).addScaledVector(lightDir, 900);
+        sun.target.updateMatrixWorld();
+        renderer.shadowMap.needsUpdate = true;
+      }
+    },
+  };
+})();
 
 const portrait = new Promise((res, rej) => new THREE.TextureLoader().load(mobile ? 'img/hero-ink-m.webp' : 'img/hero-ink.webp', (t) => { t.colorSpace = THREE.SRGBColorSpace; res(t); }, undefined, rej));
 
@@ -97,6 +156,8 @@ async function build() {
   life = buildLife(scene, { mobile });
   leaves = buildLeaves(scene, { mobile });
   atmos = buildAtmos(scene, { mobile, heightAt, colliders: village?.colliders });
+  // everything lit takes the sun's shadows (what casts them is set where it's built: the buildings, the trees)
+  scene.traverse((o) => { if (o.isMesh && (o.material?.isMeshToonMaterial || o.material?.isMeshStandardMaterial)) o.receiveShadow = true; });
   setLoad(0.82);
   resize();
   railPose(0, camera.position, camera.quaternion);
@@ -808,7 +869,11 @@ function adapt(dtRaw, now) {
   perf.slow = avg > 1 / 42 ? perf.slow + 1 : 0;
   perf.fast = avg < 1 / 57 ? perf.fast + 1 : 0;
   let next = pr;
-  if (perf.slow >= 2) next = Math.max(PR_MIN, pr - 0.15);
+  if (perf.slow >= 2) {
+    next = Math.max(PR_MIN, pr - 0.15);
+    // already as low as it goes: redraw the shadows less often too
+    if (pr <= PR_MIN + 0.01 && shadow.every < 8) { shadow.every *= 2; perf.slow = 0; }
+  }
   else if (perf.fast >= 3) next = Math.min(PR_MAX, pr + 0.1);
   if (Math.abs(next - pr) < 0.01) return;
   pr = next; perf.slow = perf.fast = 0;
@@ -867,6 +932,7 @@ function frame(now) {
   life?.update(t, camera.position);
   leaves?.update(t, camera.position);
   atmos?.update(t);
+  shadow.update();
   post.render(scene, camera, t);
   requestAnimationFrame(frame);
 }

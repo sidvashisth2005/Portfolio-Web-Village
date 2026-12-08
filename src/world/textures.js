@@ -30,17 +30,69 @@ const blot = (g, r, s, n, color, min, max) => {
   }
 };
 
-// weathered plaster: soft stains, rain streaks running down, a fine grain
+// tileable value noise on a canvas-sized grid: `period` cells across the tile, so it wraps seamlessly
+function tileNoise(size, period, r) {
+  const v = new Float32Array(period * period).map(() => r());
+  const f = (t) => t * t * (3 - 2 * t);
+  return (x, y) => {
+    const gx = (x / size) * period, gy = (y / size) * period;
+    const x0 = Math.floor(gx), y0 = Math.floor(gy), u = f(gx - x0), w = f(gy - y0);
+    const at = (i, j) => v[((j % period) + period) % period * period + ((i % period) + period) % period];
+    return (at(x0, y0) * (1 - u) + at(x0 + 1, y0) * u) * (1 - w) + (at(x0, y0 + 1) * (1 - u) + at(x0 + 1, y0 + 1) * u) * w;
+  };
+}
+// paint per pixel: fn(x, y) → [r, g, b] in 0..255
+function pixels(g, s, fn) {
+  const img = g.createImageData(s, s), d = img.data;
+  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) { const i = (y * s + x) * 4, c = fn(x, y); d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; }
+  g.putImageData(img, 0, 0);
+}
+
+// lime plaster as it really ages: trowelled unevenly (broad soft cloud of lighter and darker), patched here and there
+// in a slightly different white, a fine sandy grain, hairline cracks, and faint streaks where rain has run
 export const plaster = () => canvasTex('plaster', 512, (g, s, r) => {
-  g.fillStyle = '#f4efe6'; g.fillRect(0, 0, s, s);
-  blot(g, r, s, 26, 'rgba(120,100,80,.10)', 30, 110);
-  blot(g, r, s, 18, 'rgba(255,255,255,.35)', 20, 70);
-  for (let i = 0; i < 70; i++) {
-    const x = r() * s, len = 40 + r() * 200, y = r() * s;
-    g.fillStyle = `rgba(90,75,60,${0.03 + r() * 0.05})`;
-    g.fillRect(x, y, 1 + r() * 2.5, len); g.fillRect(x, y - s, 1 + r() * 2.5, len);
+  const n1 = tileNoise(s, 4, r), n2 = tileNoise(s, 9, r), n3 = tileNoise(s, 23, r), n4 = tileNoise(s, 6, r), n5 = tileNoise(s, 64, r);
+  pixels(g, s, (x, y) => {
+    const cloud = n1(x, y) * 0.5 + n2(x, y) * 0.32 + n3(x, y) * 0.18; // 0..1
+    const trowel = n3(x * 1.0, y * 3.0) - 0.5; // smeared sideways
+    const patch = n4(x, y) * 0.7 + n2(x, y) * 0.3;
+    let k = 0.9 + (cloud - 0.5) * 0.14 + trowel * 0.03 + (n5(x, y) - 0.5) * 0.05 + (r() - 0.5) * 0.05;
+    let warm = 0;
+    if (patch > 0.66) { k += 0.04; warm = -4; } // a newer patch, a cooler white
+    else if (patch > 0.63) k -= 0.05; // its edge
+    k = Math.max(0.6, Math.min(1.04, k));
+    return [244 * k + warm, 238 * k, 226 * k - warm];
+  });
+  // hairline cracks wandering down from corners
+  for (let i = 0; i < 4; i++) {
+    g.strokeStyle = `rgba(70,58,48,${0.08 + r() * 0.1})`; g.lineWidth = 0.5 + r() * 0.4;
+    g.beginPath(); let x = r() * s, y = r() * s; g.moveTo(x, y);
+    for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 14; y += 3 + r() * 9; g.lineTo(x, y); }
+    g.stroke();
   }
-  for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(0,0,0,${r() * 0.05})`; g.fillRect(r() * s, r() * s, 1.4, 1.4); }
+  // faint rain streaks
+  for (let i = 0; i < 40; i++) {
+    const x = r() * s, len = 60 + r() * 220, y = r() * s, w = 1 + r() * 3;
+    const gr = g.createLinearGradient(0, y, 0, y + len);
+    gr.addColorStop(0, `rgba(90,75,60,${0.04 + r() * 0.05})`); gr.addColorStop(1, 'rgba(90,75,60,0)');
+    g.fillStyle = gr; g.fillRect(x, y, w, len);
+    if (y + len > s) { g.save(); g.translate(0, -s); g.fillRect(x, y, w, len); g.restore(); }
+  }
+});
+
+// a yard of packed earth and gravel: pebbles of every grey and brown on darker ground, swept smoother in places
+export const gravel = () => canvasTex('gravel', 512, (g, s, r) => {
+  const n1 = tileNoise(s, 5, r), n2 = tileNoise(s, 17, r);
+  pixels(g, s, (x, y) => {
+    const k = 0.78 + (n1(x, y) - 0.5) * 0.2 + (n2(x, y) - 0.5) * 0.1 + (r() - 0.5) * 0.12;
+    return [235 * k, 226 * k, 210 * k];
+  });
+  for (let i = 0; i < 5200; i++) {
+    const v = 150 + Math.floor(r() * 105), w = 2 + r() * 4, x = r() * s, y = r() * s;
+    g.fillStyle = `rgba(${v},${v - 6},${v - 14},${0.5 + r() * 0.4})`;
+    g.beginPath(); g.ellipse(x, y, w, w * (0.6 + r() * 0.4), r() * 3, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(40,30,20,.18)'; g.beginPath(); g.ellipse(x + 0.8, y + w * 0.6, w, w * 0.4, 0, 0, Math.PI * 2); g.fill();
+  }
 });
 
 // timber boards: vertical planks with grain, dark joints, a few knots

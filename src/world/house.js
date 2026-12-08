@@ -167,12 +167,12 @@ export function machiya(r, { wall = 0xeadcc2, roof = 0x4a4552, dry = false, deta
 
 // the shared piece-makers for the builders below: every piece is skipped in a dry run, and slabs, lattices and
 // panes keep their texture's scale in metres
-function maker(dry) {
+function maker(dry, detail = 1) {
   const P = [];
   const add = (k, make) => { if (!dry) P.push([k, make()]); };
   const pose = (g, rx, ry, at) => g.rotateX(rx).rotateY(ry).translate(...at);
   return {
-    P, add,
+    P, add, detail,
     B: (k, w, h, d, c, o) => add(k, () => box(w, h, d, c, o)),
     C: (k, rt, rb, h, seg, c, o) => add(k, () => cyl(rt, rb, h, seg, c, o)),
     lattice: (w, h, c, at, ry = 0) => add('lattice', () => pose(paint(metric(new THREE.BoxGeometry(w, h, 0.08), w, h, LAT), c), 0, ry, at)),
@@ -180,15 +180,45 @@ function maker(dry) {
     slab: (k, w, l, t, c, rx, ry, at) => add(k, () => pose(paint(metric(new THREE.BoxGeometry(w, t, l), w, l, 0.9), c), rx, ry, at)),
   };
 }
-// a window as it is really built: a frame set into the wall, the glass in two leaves either side of a mullion, a
-// sill under it; facing +z at the origin, then turned (ry) and moved (at)
+// a window as it is really built: the glass set back in the thickness of the wall, so its frame stands proud round
+// it and throws a little shadow into it; an aluminium sash in two leaves either side of a mullion, a sill under it
+// that the rain drips off, and over some a little hood, behind bars on others, the way the real ones go. Facing +z
+// at the origin, then turned (ry) and moved (at). Which extras a window gets comes from where it is, so it needs
+// no random draws of its own.
+const SASH = [0x6a6e74, 0x8a8478, 0x4a4040, 0xd8d4cc];
 function windowAt(m, lit, w, h, at, ry = 0, trim = 0xd8cfc2) {
   const [x, y, z] = at, s = Math.sin(ry), c = Math.cos(ry);
-  const off = (dz, dy = 0) => [x + s * dz, y + dy, z + c * dz];
-  m.add('plaster', () => box(w + 0.36, h + 0.36, 0.1, trim, { at: off(0.03), rot: [0, ry, 0] }));
-  m.pane(lit, w, h, off(0.07), ry);
-  m.add('wood', () => box(0.08, h, 0.08, 0x4a4040, { at: off(0.1), rot: [0, ry, 0] }));
-  m.add('stone', () => box(w + 0.5, 0.14, 0.32, 0xb8ad9e, { at: off(0.16, -h / 2 - 0.22), rot: [0, ry, 0] }));
+  const off = (dx, dz, dy = 0) => [x + c * dx + s * dz, y + dy, z - s * dx + c * dz];
+  const rot = [0, ry, 0], T = 0.18, D = 0.16; // the frame's width and how far it stands proud
+  const hsh = Math.abs(Math.sin(x * 3.1 + y * 7.7 + z * 1.3) * 9301.7) % 1;
+  if (!m.detail) { // seen from afar: one frame, the glass, the sill
+    m.add('plaster', () => box(w + 2 * T, h + 2 * T, 0.1, trim, { at: off(0, 0.03), rot }));
+    m.pane(lit, w, h, off(0, 0.08), ry);
+    m.add('stone', () => box(w + 0.5, 0.12, 0.3, 0xb8ad9e, { at: off(0, 0.15, -h / 2 - 0.2), rot }));
+    return;
+  }
+  // the frame: four pieces round the opening, the glass back inside them
+  m.add('plaster', () => box(w + 2 * T, T, D, trim, { at: off(0, D / 2, h / 2 + T / 2), rot }));
+  m.add('plaster', () => box(T, h, D, trim, { at: off(-w / 2 - T / 2, D / 2), rot }));
+  m.add('plaster', () => box(T, h, D, trim, { at: off(w / 2 + T / 2, D / 2), rot }));
+  m.pane(lit, w, h, off(0, 0.0), ry);
+  // the sash: a thin metal frame and the meeting stiles, the two leaves a hair apart
+  const sc = SASH[Math.floor(hsh * SASH.length)];
+  m.add('tank', () => box(0.06, h, 0.06, sc, { at: off(0.03, 0.05), rot }));
+  m.add('tank', () => box(w, 0.05, 0.06, sc, { at: off(0, 0.05, h / 2 - 0.03), rot }));
+  m.add('tank', () => box(w, 0.05, 0.06, sc, { at: off(0, 0.05, -h / 2 + 0.03), rot }));
+  // the sill, sloped out from under it
+  m.add('stone', () => box(w + 0.5, 0.12, 0.34, 0xb8ad9e, { at: off(0, 0.17, -h / 2 - 0.06), rot }));
+  if (hsh < 0.3) {
+    // a little hood over it (a mado-bisashi), on two brackets
+    m.add('stone', () => box(w + 0.7, 0.1, 0.6, 0x8a847c, { at: off(0, 0.3, h / 2 + T + 0.16), rot: [0, ry, 0] }));
+  } else if (hsh > 0.78 && y < 4) {
+    // bars over a ground-floor window (a mado-gōshi): upright rods in a frame
+    const n = Math.max(3, Math.round(w / 0.16));
+    m.add('tank', () => box(w + 0.1, 0.05, 0.05, 0x3a3a40, { at: off(0, 0.22, h / 2 - 0.04), rot }));
+    m.add('tank', () => box(w + 0.1, 0.05, 0.05, 0x3a3a40, { at: off(0, 0.22, -h / 2 + 0.04), rot }));
+    for (let i = 1; i < n; i++) m.add('tank', () => box(0.03, h, 0.03, 0x3a3a40, { at: off(-w / 2 + (i * w) / n, 0.22), rot }));
+  }
 }
 
 // The stucco townhouse: the village's other kind of house, the plastered blocks with a water tank on the roof.
@@ -199,7 +229,7 @@ function windowAt(m, lit, w, h, at, ry = 0, trim = 0xd8cfc2) {
 const AWNING = [0xb3262e, 0x3f7f7a, 0xd9772b, 0x3f6fae, 0x2f5d3a];
 export function townhouse(r, { wall = 0xeadcc2, dry = false, detail = 1, shop = false, width } = {}) {
   const R = Array.from({ length: 16 }, () => r());
-  const m = maker(dry), { B, C } = m;
+  const m = maker(dry, detail), { B, C } = m;
   const w = width ?? 10 + R[0] * 6.5, d = 9 + R[1] * 5.5, fl = 2 + Math.floor(R[2] * 3), fh = 3.5, h = fl * fh + 0.4, fz = d / 2;
   const trim = R[3] < 0.5 ? 0xd8cfc2 : 0xf2ece2, lit = (k) => R[(k * 3 + 5) % 16] < 0.42;
   B('stone', w + 0.4, 0.5, d + 0.4, STONE, { at: [0, 0.25, 0] });
@@ -208,6 +238,7 @@ export function townhouse(r, { wall = 0xeadcc2, dry = false, detail = 1, shop = 
   // the parapet and its coping
   B('plaster', w + 0.3, 0.9, d + 0.3, wall, { at: [0, h + 0.45, 0] });
   B('stone', w + 0.5, 0.16, d + 0.5, 0xa49c92, { at: [0, h + 0.98, 0] });
+  B('yard', w - 0.2, 0.06, d - 0.2, 0x8a8278, { at: [0, h + 1.08, 0] }); // the flat roof: gravel over the membrane
   // the ground floor
   const sf = shop || R[4] < 0.3;
   if (sf) {
@@ -246,7 +277,28 @@ export function townhouse(r, { wall = 0xeadcc2, dry = false, detail = 1, shop = 
     }
     if (detail && R[(f + 10) % 16] < 0.5) B('tank', 0.9, 0.6, 0.5, 0xd9d6d0, { at: [w / 2 + 0.3, y - 1.1, -d * 0.2], rot: [0, Math.PI / 2, 0] }); // air-con
   }
-  if (detail) C('tank', 0.08, 0.08, h, 6, 0x8a8478, { at: [w / 2 - 0.25, h / 2, fz + 0.12] }); // the drainpipe
+  if (detail) {
+    C('tank', 0.08, 0.08, h, 6, 0x8a8478, { at: [w / 2 - 0.25, h / 2, fz + 0.12] }); // the drainpipe
+    // what a real street front gathers: the electricity meter and the gas meter by the door, a pipe up the wall, an
+    // air-con unit on its bracket, and in front of a shop a vending machine glowing (none of it drawn at random: the
+    // house's own draws decide)
+    B('tank', 0.36, 0.5, 0.16, 0xcfcac0, { at: [w / 2 - 0.9, 1.9, fz + 0.08] });
+    B('tank', 0.3, 0.4, 0.22, 0x8a8a80, { at: [w / 2 - 0.9, 1.15, fz + 0.11] });
+    C('tank', 0.05, 0.05, h - 0.6, 5, 0x9a948a, { at: [-w / 2 + 0.35, h / 2, fz + 0.08] });
+    if ((R[0] * 7) % 1 < 0.6) B('tank', 0.85, 0.6, 0.32, 0xdcd8d0, { at: [-w / 2 + 1.4, fh + 0.7, fz + 0.2] });
+    if (sf && (R[1] * 5) % 1 < 0.7) {
+      const vx = w / 2 - 2.6;
+      B('tank', 1.0, 1.85, 0.75, (R[2] * 3) % 1 < 0.5 ? 0xb3262e : 0xe8e6e0, { at: [vx, 0.95, fz + 0.5] });
+      m.add('lit', () => box(0.8, 1.0, 0.04, 0, { at: [vx, 1.25, fz + 0.88] }));
+      B('tank', 0.7, 0.12, 0.06, 0x1a1a1e, { at: [vx, 0.38, fz + 0.88] });
+    }
+    // potted plants crowding the step
+    if ((R[3] * 11) % 1 < 0.65) [0, 1, 2].forEach((k) => {
+      const px = -w / 2 + 0.6 + k * 0.55, s = 0.18 + ((R[4] * (k + 3)) % 1) * 0.14;
+      C('tank', s, s * 0.8, s * 1.6, 7, [0x8a4a2a, 0x6a6e74, 0xa86a3a][k], { at: [px, s * 0.8, fz + 0.5] });
+      m.add('tank', () => sphere(s * 1.5, [0x4f7a30, 0x5f8a3a, 0x3f6a2a][k], { at: [px, s * 2.2, fz + 0.5] }, 7, 5));
+    });
+  }
   // the roof: the water tank on its stand, the stair hut, an aerial
   const tx = (R[13] - 0.5) * (w - 5), tz = (R[14] - 0.5) * (d - 5);
   C('tank', 1.9, 1.9, 3.2, 16, R[15] < 0.5 ? 0x8a9aa6 : 0xa58a6e, { at: [tx, h + 3.2, tz] });
@@ -267,7 +319,7 @@ export function townhouse(r, { wall = 0xeadcc2, dry = false, detail = 1, shop = 
 // the roof.
 export function apartment(r, { wall = 0xe9dcc6, dry = false, detail = 1 } = {}) {
   const R = Array.from({ length: 16 }, () => r());
-  const m = maker(dry), { B, C } = m;
+  const m = maker(dry, detail), { B, C } = m;
   const w = 13 + R[0] * 6, d = 10 + R[1] * 3, fl = 3 + Math.floor(R[2] * 3), fh = 3.2, h = fl * fh + 0.3;
   const cd = 1.6, fz = d / 2 - cd; // the corridor is cut out of the front of the block
   const units = Math.max(3, Math.floor(w / 3.6)), uw = w / units, rail = R[3] < 0.5 ? 0x3a3a40 : 0x6a2a2a;
@@ -275,6 +327,7 @@ export function apartment(r, { wall = 0xe9dcc6, dry = false, detail = 1 } = {}) 
   B('plaster', w, h, d - cd, wall, { at: [0, h / 2, -cd / 2] });
   B('plaster', w + 0.5, 0.8, d + 0.5, wall, { at: [0, h + 0.4, 0] });
   B('stone', w + 0.7, 0.14, d + 0.7, 0xa49c92, { at: [0, h + 0.86, 0] });
+  B('yard', w - 0.1, 0.06, d - 0.1, 0x8a8278, { at: [0, h + 0.95, 0] });
   for (let f = 0; f < fl; f++) {
     const y0 = f * fh;
     // the corridor floor and the slab over it, the railing along its edge

@@ -103,6 +103,22 @@ townhouses with framed windows, shop fronts and awnings, balconies and roof tank
 corridors, a door and lamp per flat and an outside stair. Each is merged into one mesh per material across the
 whole village, so the detail costs geometry, not draw calls.
 
+They're made and lit to look like real buildings, not clean models (`src/world/materials.js`):
+
+- **Weathered surfaces.** Lit, physically based materials, aged in the shader by where each surface is in the
+  world: mud splashed up the foot of every wall, rain streaks running down from the ledges, plaster patched and
+  repainted in blotches, moss and soot on the up-facing slopes. No two walls age the same way, and nothing is
+  painted per house. The plaster, the clay roof tiles and the gravel yards are painted procedurally, from tileable
+  noise.
+- **Windows** set back in the wall behind a proud frame, with a sash, a sill, and over some a hood or bars. The
+  glass mirrors the dusk sky; behind it a dark room, a drawn curtain, a paper blind or a lamp left on.
+- **Real clutter**: electricity and gas meters, pipes, air-con units, vending machines outside the shops, potted
+  plants by the door, gravel on the flat roofs, packed-earth yards round every house instead of clean lawn.
+- **Light**: long shadows from the low sun (one shadow map that travels with the camera and is only redrawn when
+  it moves; less often on a phone that struggles, off on a machine drawing in software), the dusk sky as fill light
+  and reflections, and ambient occlusion from the depth buffer in the finishing pass (`src/world/post.js`), which
+  darkens the corners where a wall meets the street, the undersides of the eaves and the reveals of the windows.
+
 ## Life, phones and resolution
 
 - **People and birds** (`src/world/life.js`): villagers walk the main street, the ring roads, the headquarters'

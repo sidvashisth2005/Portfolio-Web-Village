@@ -71,13 +71,16 @@ export class Bins {
   add(key, geo) { if (!this.bins.has(key)) this.bins.set(key, []); this.bins.get(key).push(geo); return geo; }
   // add a whole group's pieces, transformed by a parent matrix (a house placed and turned on its lot)
   addAll(list, matrix) { list.forEach(([key, g]) => this.add(key, g.applyMatrix4(matrix))); }
-  build(materials, parent) {
+  // shadows: the built meshes cast the sun's shadows and take them (cast: false for things too small to matter)
+  build(materials, parent, { cast = true, receive = true } = {}) {
     for (const [key, list] of this.bins) {
       if (!list.length || !materials[key]) continue;
       const geo = mergeGeometries(list, false);
       geo.computeBoundingSphere();
       const mesh = new THREE.Mesh(geo, materials[key]);
       mesh.matrixAutoUpdate = false;
+      mesh.castShadow = cast && key !== 'lit' && key !== 'glass';
+      mesh.receiveShadow = receive && key !== 'lit';
       parent.add(mesh);
     }
     this.bins.clear();
@@ -114,21 +117,35 @@ export function gableEnd(w, rise, depth, color) {
   return paint(g, color);
 }
 
-// a tile texture: dark grooves between rows of round tiles, multiplied with each roof's colour
+// a tile texture: three rows of three clay tiles (kawara) to the 0.9 m repeat, each a rounded channel lit on one
+// side, the row above overlapping it with a dark lip, every tile fired a little lighter or darker than the next and
+// stained toward its lower edge; multiplied with each roof's colour
 let tileTex = null;
 export function roofTiles() {
   if (tileTex) return tileTex;
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 64);
-  const gr = g.createLinearGradient(0, 0, 64, 0);
-  gr.addColorStop(0, '#8a8a8a'); gr.addColorStop(0.18, '#ffffff'); gr.addColorStop(0.6, '#e8e8e8'); gr.addColorStop(0.92, '#9a9a9a'); gr.addColorStop(1, '#6a6a6a');
-  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 58, 64, 6);
+  const S = 192, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d'), img = g.createImageData(S, S), d = img.data, r = rng(4242);
+  const N = 3, T = S / N, shade = Array.from({ length: N * N }, () => 0.86 + r() * 0.2);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const row = Math.floor(y / T), off = (row % 2) * T * 0.5, col = Math.floor(((x + off) % S) / T);
+    const u = (((x + off) % S) % T) / T, v = (y % T) / T;
+    // the channel: brighter on the crown, dark in the joint between two tiles
+    const crown = Math.sin(u * Math.PI);
+    let k = 0.45 + 0.6 * Math.pow(crown, 0.6);
+    k *= shade[row * N + col];
+    k *= 1 - 0.22 * Math.pow(v, 3); // grime toward the lower edge
+    if (v > 0.9) k *= 0.45 + (1 - v) * 3; // the lip of the next row down overlapping it
+    if (v < 0.06) k *= 1.12; // the exposed top of the tile catches the light
+    k *= 0.94 + r() * 0.1;
+    const i = (y * S + x) * 4, val = Math.max(0, Math.min(255, 255 * k));
+    d[i] = val; d[i + 1] = val * 0.985; d[i + 2] = val * 0.97; d[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
   tileTex = new THREE.CanvasTexture(c);
   tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping;
   tileTex.colorSpace = THREE.SRGBColorSpace;
+  tileTex.anisotropy = 8;
   return tileTex;
 }
 
