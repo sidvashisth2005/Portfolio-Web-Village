@@ -6,6 +6,7 @@
 import { profile, moves, dojos, awards, episodes } from '../data.js';
 import { scriptedReply } from '../clone-script.js';
 import { KINDS } from '../registry.js';
+import { loadFeed } from './feed.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const LEDE = 'Business strategist and builder. I turn raw market signal into products and pitches across AgriTech, AR and AI.';
@@ -181,8 +182,8 @@ export function initFounder({ hooks, scroll }) {
   async function loadRepos() {
     const ul = document.getElementById('w-me-repos');
     try {
-      const r = await (await fetch('api/github')).json();
-      if (!r.ok || !r.repos?.length) throw new Error('none');
+      const r = await loadFeed();
+      if (!r?.repos?.length) throw new Error('none');
       repos = r.repos;
       ul.innerHTML = repos.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener"><b>${esc(x.name)}</b>${x.description ? `<span>${esc(x.description)}</span>` : ''}<em>${[x.language, `pushed ${ago(x.pushedAt)}`, x.stars ? `★ ${x.stars}` : ''].filter(Boolean).map(esc).join(' · ')}</em></a></li>`).join('');
     } catch {

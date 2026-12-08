@@ -9,6 +9,13 @@ export const profile = {
   location: 'Guna, Madhya Pradesh, India',
 };
 
+// LinkedIn has no public feed a site can pull from, so the live board in the 3D world shows the posts listed here
+// (newest first). Paste a post's date, its first line or two, and its link:
+//   { date: '2026-12-01', text: 'What 6,200 hackers taught me about pitching…', url: 'https://www.linkedin.com/posts/…' },
+// Until there are some, the board shows the latest honours instead.
+export const linkedinPosts = [];
+export const headline = 'Business strategist and builder';
+
 export const gallery = [
   { src: 'img/gallery/01.webp', caption: 'The HackNITR 7.0 trophy' },
   { src: 'img/gallery/04.webp', caption: 'Rank 1 · HackNITR 7.0' },

@@ -13,6 +13,7 @@ import { buildArena, ARENA } from './arena.js';
 import { createPost } from './post.js';
 import { buildPlaces } from './places.js';
 import { buildQuarter } from './quarter.js';
+import { buildFeed, loadFeed, FEED } from './feed.js';
 import { createRoom, HOST } from './room.js';
 import { initResidents } from './residents.js';
 import { initFounder } from './founder.js';
@@ -134,7 +135,8 @@ const shadow = (() => {
 
 const portrait = new Promise((res, rej) => new THREE.TextureLoader().load(mobile ? 'img/hero-ink-m.webp' : 'img/hero-ink.webp', (t) => { t.colorSpace = THREE.SRGBColorSpace; res(t); }, undefined, rej));
 
-let land, village, arena, leaves, places, quarter, life, atmos;
+let land, village, arena, leaves, places, quarter, life, atmos, feed;
+loadFeed(); // GitHub, asked for while the village builds
 async function build() {
   // painted signs use the site's fonts, so wait for them first
   // the land has no lettering: raise it while the fonts arrive
@@ -153,6 +155,7 @@ async function build() {
   arena = buildArena(scene, { mobile });
   await tick();
   places = buildPlaces(scene, { mobile });
+  feed = buildFeed(scene, { mobile });
   await tick();
   quarter = await buildQuarter(scene, { mobile });
   life = buildLife(scene, { mobile });
@@ -240,6 +243,10 @@ const STOPS = [
   // a sideways track along the rack, three plaques at a time
   [...face('shrine', [-11.5, 6.8, -23.5], [0, 1], 13, 0, 6.6, 4.6), 'statsL'], [...face('shrine', [3.5, 6.8, -23.5], [0, 1], 13, 0, 6.6, 4.6), 'statsR'],
   [PL(70, 8, 34), PL(0, 0, 8), 'toLibrary'], // back over the wall to the library
+  // the live board out front: GitHub and LinkedIn
+  // (on phones the panel is a sheet over the lower half, so the board sits high in the frame)
+  (() => { const [bx, by, bz] = FEED.at, [nx, nz] = FEED.n, d = mobile ? 19 : 17, off = mobile ? 0 : -4.2;
+    return [PL(bz + nz * d, bx + nx * d, by + (mobile ? 2.5 : 1.2)), PL(bz - nx * off, bx + nz * off, by - (mobile ? 6.5 : 0.4)), 'feed']; })(),
   [PL(8, 17, 10), PL(-10.6, -6, 9), 'moves'], // the four scrolls on the left, the panel on the right
   // walking the wall: each scroll in turn, on the left of the frame
   ...moves.map((m, i) => [PL(4.4, -15 + i * 10 + 1.5, 9.8), PL(-10.6, -15 + i * 10 + 5.2, 9.2), `scroll${i + 1}`]),
@@ -279,6 +286,7 @@ const SHOT = {
   statsL: { fov: 40, push: 1.5, cap: ['絵馬', 'Plaques 1 to 3', stats.slice(0, 3).map((x) => `${x.kanji} ${x.meaning}: ${x.type.toLowerCase()}`).join(' · ')] },
   statsR: { fov: 40, push: 1.5, cap: ['絵馬', 'Plaques 4 to 6', stats.slice(3).map((x) => `${x.kanji} ${x.meaning}: ${x.type.toLowerCase()}`).join(' · ')] },
   toLibrary: { fov: 48, roll: 2, arc: 4, cap: ['書庫', 'The library', 'Where the village keeps its scrolls.'] },
+  feed: { fov: 42, push: 2, cap: ['告', 'The live board', 'GitHub, pulled live on every visit, and LinkedIn beside it.'] },
   moves: { fov: 38, push: 3, cap: ['巻', 'Four scrolls', 'One scroll for each flagship project. The case files are linked.'] },
   toTraining: { fov: 46, roll: -2, arc: -5, cap: ['演習場', 'The training ground', 'A ring of posts and four stage stones.'] },
   ...Object.fromEntries(moves.map((m, i) => [`scroll${i + 1}`, { fov: 44, push: 2, cap: [m.kanji, `Scroll ${i + 1} · ${m.title}`, `${m.category}: ${m.big} ${m.bigLabel}`] }])),
@@ -322,7 +330,7 @@ const chapterAt = (i) => { let c = 0; CHAPTERS.forEach((ch, k) => { if (stop(ch[
 const SHOW = {
   hero: ['gate', 0, 0.42], welcome: ['street', 0.3, 0.32], about: ['tower', 0.3, 0.36], monument: ['monument', 0.3, 0.36],
   tournament: ['toStadium', 0.3, 0.5], rank: ['trophy', 0.3, 0.36], end: ['sunset', 0.3, 0.1],
-  sides: ['sides', 0.3, 0.34], stats: ['stats', 0.3, 0.34], moves: ['moves', 0.3, 0.36], training: ['toTraining', 0.3, 0.36], quests: ['quests', 0.3, 0.36],
+  sides: ['sides', 0.3, 0.34], stats: ['stats', 0.3, 0.34], feed: ['feed', 0.3, 0.34], moves: ['moves', 0.3, 0.36], training: ['toTraining', 0.3, 0.36], quests: ['quests', 0.3, 0.36],
   sideA: ['sideA', 0.3, 0.34], sideB: ['sideB', 0.3, 0.34], statsL: ['statsL', 0.3, 0.34], statsR: ['statsR', 0.3, 0.34],
   scroll1: ['scroll1', 0.3, 0.34], scroll2: ['scroll2', 0.3, 0.34], scroll3: ['scroll3', 0.3, 0.34], scroll4: ['scroll4', 0.3, 0.34],
   stage1: ['stage1', 0.3, 0.34], stage2: ['stage2', 0.3, 0.34], stage3: ['stage3', 0.3, 0.34], stage4: ['stage4', 0.3, 0.34],
@@ -859,6 +867,16 @@ ffEl.querySelector('.w-ff__skip').addEventListener('click', () => {
   ffDone?.();
 });
 
+// the live board's panel: one line of what GitHub said, in words
+function paintFeedPanel(d) {
+  const el = document.getElementById('w-feed-line');
+  if (!el) return;
+  const c = d?.calendar;
+  if (c?.total != null) el.textContent = `${c.total.toLocaleString('en-IN')} contributions in the last year${c.streak ? `, a ${c.streak}-day streak running` : ''}${d.latest ? `. Last push ${agoText(d.latest.at)} to ${d.latest.repo}.` : '.'}`;
+  else if (d?.latest) el.textContent = `Last push ${agoText(d.latest.at)} to ${d.latest.repo}. ${d.publicRepos} public repos.`;
+}
+function agoText(iso) { const h = (Date.now() - new Date(iso)) / 3.6e6; return h < 1 ? 'within the hour' : h < 24 ? `${Math.round(h)} hours ago` : `${Math.round(h / 24)} days ago`; }
+
 // ⇥ the same fast-forward without the form: from anywhere on the path straight to the summit (and Part 2)
 function skipToEnd() { if (inside) return; hireMe(() => {}, 'Skipping to the end'); }
 document.getElementById('w-end').addEventListener('click', skipToEnd);
@@ -1174,6 +1192,7 @@ window.__rail = {
 window.scrollTo(0, 0);
 build().then(() => {
   residents.attach(quarter);
+  loadFeed().then((d) => { feed?.update(d); paintFeedPanel(d); });
   requestAnimationFrame(frame);
   // the cut opens the world
   setTimeout(() => {

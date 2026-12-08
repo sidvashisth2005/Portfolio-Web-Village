@@ -42,6 +42,15 @@ export function panelsHTML() {
       <ul class="w-stats">${stats.slice(o, o + 3).map((st) => `<li><b>${st.from !== undefined ? `${st.from}→` : ''}${fmt(st.value)}${st.suffix}</b><span>${esc(st.label)}</span><em>${st.kanji} ${esc(st.meaning)} · ${esc(st.type)}</em></li>`).join('')}</ul>
     </section>`).join('')}
 
+    <section class="w-panel w-panel--left w-card" data-key="feed" aria-label="The live board">
+      <p class="label label--red"><span lang="ja">告</span> · The live board</p>
+      <h2 class="w-h2">Built in public.</h2>
+      <p class="w-intro" id="w-feed-line">Pulled from GitHub on every visit: the contribution graph, the streak and the latest push.</p>
+      <div class="w-ctas">
+        <a class="w-pill w-pill--red" href="${profile.github}" target="_blank" rel="noopener">${ICON.github} GitHub ↗</a>
+        <a class="w-pill" href="${profile.linkedin}" target="_blank" rel="noopener">${ICON.linkedin} LinkedIn ↗</a>
+      </div>
+    </section>
     <section class="w-panel w-panel--right w-card" data-key="moves" aria-label="Special moves">
       <p class="label label--red">必殺技 · Special moves</p>
       <h2 class="w-h2">Four projects.</h2>
