@@ -6,7 +6,7 @@ import '../fonts.css';
 import './fonts.css';
 import * as THREE from 'three';
 import Lenis from 'lenis';
-import { buildLand, heightAt, LAYOUT, FACE_X } from './land.js';
+import { buildLand, heightAt, LAYOUT, FACE_X, FACE_Y, placeAt } from './land.js';
 import { buildVillage } from './village.js';
 import { buildForest, buildLeaves } from './nature.js';
 import { buildArena, ARENA } from './arena.js';
@@ -176,6 +176,10 @@ async function build() {
   }
   renderer.setRenderTarget(null); performance.mark('w:compiled');
   await portrait.catch(() => {});
+  // the grove's photographs: on the GPU before the curtain lifts, so none of them pops in later (but never hold the
+  // world back for long on a slow connection)
+  const pics = await Promise.race([places.ready, new Promise((r) => setTimeout(() => r([]), mobile ? 2500 : 4000))]);
+  pics.forEach((t) => t && renderer.initTexture(t));
   setLoad(1);
 }
 
@@ -183,7 +187,7 @@ async function build() {
 // where the camera is and what it looks at, stop by stop (each stop gets an equal share of the scroll).
 const G = LAYOUT.gateZ, A = ARENA;
 // a point near one of the places, in its own 1:1 units (the places are built bigger by their scale)
-const P = (key, x, y, z) => { const { at: c, scale: k } = LAYOUT[key]; return [c[0] + x * k, c[1] + y * k, c[2] + z * k]; };
+const P = placeAt;
 const [LX, , LZ] = LAYOUT.library.at, LK = LAYOUT.library.scale;
 const LF = [-LX / Math.hypot(LX, LZ), -LZ / Math.hypot(LX, LZ)]; // the library's front, toward the heart
 const LR = [LF[1], -LF[0]]; // to the right as you face into it
@@ -216,14 +220,14 @@ const photoShot = (c) => {
 };
 const START = [
   // the great gate from the road, the portrait scroll on the left
-  [mobile ? [-2, 3, 440] : [30, 3.5, 410], mobile ? [0, 22, 300] : [16, 18, 300], 'gate'], // low and wide: the gate towers over the road
+  [mobile ? [-2, 4, 500] : [34, 4, 468], mobile ? [0, 32, 300] : [14, 30, 300], 'gate'], // low and wide: the gate and the wall tower over the road
   [[2, 11, G + 16], [0, 13, G - 60], 'through'], // through the gate
   [[0, 13, G - 50], [0, 20, 120], 'street'], // the main street: lanterns, signboards, shops
   [[0, 16, 190], [0, 22, 60], 'bridge'], // over the bridge
   [[6, 3, 92], [0, 54, 0], 'ahead'], // from the plaza's edge, looking up: the headquarters, the biggest thing in the valley
   [mobile ? [90, 70, 230] : [110, 64, 196], mobile ? [-40, 74, -120] : [-48, 76, -120], 'tower'], // the headquarters with the carved face behind it
   // up to the monument: the face carved into the cliff above the village
-  [[FACE_X + 50, mobile ? 96 : 92, LAYOUT.cliffZ + (mobile ? 345 : 330)], [FACE_X + (mobile ? 0 : 26), mobile ? 126 : 124, LAYOUT.cliffZ + 30], 'monument'], // from behind the headquarters, looking up: the face and the cliff it's cut into // low, looking up: the face and the cliff it's cut into
+  [[FACE_X + 50, mobile ? 112 : 108, LAYOUT.cliffZ + (mobile ? 345 : 330)], [FACE_X + (mobile ? 0 : 22), FACE_Y + (mobile ? 2 : 0), LAYOUT.cliffZ + 30], 'monument'], // from behind the headquarters, looking up: the face and the cliff it's cut into
 ];
 const STADIUM = [
   [[330, 110, 60], [A.x, 20, A.z], 'toStadium'], // over the forest to the stadium
@@ -261,7 +265,7 @@ const STOPS = [
   // a slow pan round the ring, a few photographs at a time
   ...PHOTO_SHOTS.map((g, k) => [...photoShot((g[0] + g[g.length - 1]) / 2), `photos${k + 1}`]),
   ...QUARTER,
-  [[80, 140, 120], [40, 214, CZ], 'rise'], // rising toward the cliff
+  [[80, 170, 120], [40, 294, CZ], 'rise'], // rising toward the cliff
   [P('mast', -40, 16, 50), P('mast', 8, 14, 9), 'onair'], // the radio mast and the ON AIR hut
   [P('summit', 0, 14, 32), [-10, 40, 200], 'summit'], // past the summit rail: the whole village at sunset
 ];
@@ -276,7 +280,7 @@ const SHOT = {
   bridge: { fov: 50, roll: 2, cap: ['橋', 'The red bridge', 'Over the river that cuts the village in two.'] },
   ahead: { fov: 50, push: 8, cap: ['本部', 'Headquarters', 'The biggest building in the valley, where the strategist works.'] },
   tower: { fov: 40, push: 6, arc: -5, cap: ['本部', 'Headquarters', 'Tiered roofs, thatch skirts, the 閃 crest on top.'] },
-  monument: { fov: 40, push: 22, zoom: 6, cap: ['顔', 'The monument', 'His face, carved into the cliff that guards the village.'] },
+  monument: { fov: 46, push: 22, zoom: 6, cap: ['顔', 'The monument', 'His face, carved into the cliff that guards the village.'] },
   overview: { fov: 46, roll: -3, arc: 5, cap: ['里', 'The hidden village', mobile ? 'From above: the whole valley at sunset, the carved cliff behind it.' : 'From above: the whole valley at sunset, the shrine hills to the west.'] },
   torii: { fov: 40, push: 6, cap: ['鳥居', 'The path of torii', 'Red gates climbing the hill to the shrine.'] },
   sides: { fov: 44, push: 5, arc: -3, cap: ['二面', 'Two sides', 'Two great boards either side of the path: the strategist and the builder.'] },
@@ -383,14 +387,22 @@ const panels = [...document.querySelectorAll('.w-panel')].map((el) => {
 // until it fits, rather than running under the bars.
 const barT = $('.w-bar--t'), barB = $('.w-bar--b');
 function fitPanels() {
-  const top = barT.getBoundingClientRect().bottom + 12, bottom = barB.getBoundingClientRect().top - 14;
+  // (the bottom edge is the chapter bar and its controls, which ride just above the caption bar)
+  // (from layout, not its rect, which is somewhere else while it rides in: it sits on the caption bar, 13px down)
+  const bb = barB.getBoundingClientRect().top, jr = document.getElementById('w-journey');
+  const top = barT.getBoundingClientRect().bottom + 12, bottom = Math.min(bb, jr ? bb + 13 - jr.offsetHeight : bb) - 12;
   panels.forEach(({ el }) => {
     el.style.scale = '';
+    // a centred panel grows to hold all of its content (its CSS cap would let the buttons spill out of the box), then
+    // shrinks as a whole to fit
+    if (el.matches('.w-panel--end, .w-panel--center')) el.style.maxHeight = 'none';
     const cs = getComputedStyle(el), ty = new DOMMatrixReadOnly(cs.transform === 'none' ? undefined : cs.transform).m42;
     const r = el.getBoundingClientRect(), t = r.top - ty, b = r.bottom - ty, h = b - t;
     if (!h || (t >= top && b <= bottom)) return;
     const fromBottom = cs.top === 'auto' || (cs.bottom !== 'auto' && parseFloat(cs.bottom) > 0 && !el.matches('.w-panel--right, .w-panel--left, .w-panel--center, .w-panel--end'));
-    const room = fromBottom ? b - top : el.matches('.w-panel--top') ? bottom - t : bottom - top;
+    // (a centred panel shrinks about its centre, so it has twice the nearer of its two margins)
+    const c = (t + b) / 2, centred = el.matches('.w-panel--end, .w-panel--center');
+    const room = fromBottom ? b - top : el.matches('.w-panel--top') ? bottom - t : centred ? 2 * Math.min(c - top, bottom - c) : bottom - top;
     const k = Math.max(0.55, Math.min(1, room / h));
     if (k >= 0.999) return;
     const x = cs.right !== 'auto' && cs.left === 'auto' ? 'right' : cs.left !== 'auto' && cs.right === 'auto' && !el.matches('.w-panel--center, .w-panel--end, .w-panel--top, .w-panel--low') ? 'left' : 'center';

@@ -72,6 +72,8 @@ function loadImage(src, manager) {
 
 // A refresh always starts fresh: loader first, then the top of the page (no restored scroll, no hash jump)
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+// (a link from the village to one section, like ./?site=2d#flashbacks, still lands there once the page is ready)
+const deepLink = /^#[\w-]+$/.test(location.hash) ? location.hash : '';
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 window.scrollTo(0, 0);
 window.addEventListener('beforeunload', () => window.scrollTo(0, 0));
@@ -160,13 +162,16 @@ function enhance() {
       '.moves': () => build('moves', async () => G.createMoves($('#moves-canvas'), moves, await Promise.all(moves.map((m) => loadImage(m.image))), S.moves)),
       '.vortex': () => build('vortex', async () => G.createVortex($('#vortex-canvas'), await orbitTextures(), await G.loadTexture('img/dealwithit.webp'), S.vortex)),
     };
+    // While the visitor is still at the top, every scene further down is built too, one at a time in idle moments,
+    // so scrolling only reveals what is already there. A section you scroll toward early jumps the queue.
     const io = new IntersectionObserver((entries) => entries.forEach((en) => {
       if (!en.isIntersecting) return;
       io.unobserve(en.target);
       const key = Object.keys(later).find((sel) => en.target.matches(sel));
-      idle(() => later[key]());
+      later[key]();
     }), { rootMargin: '220% 0px 220% 0px' });
     Object.keys(later).forEach((sel) => io.observe($(sel)));
+    for (const make of Object.values(later)) { await new Promise((r) => idle(r, 1200)); await make(); }
   })();
 }
 
@@ -210,13 +215,17 @@ async function start(loader) {
     pre.remove();
     // the scrollbar gutter is reserved while loading, so nothing moved and no full refresh is needed
     document.body.classList.remove('is-loading');
+    const deep = deepLink && ($(`#sp-${deepLink.slice(1)}`) || $(deepLink));
+    if (deep) requestAnimationFrame(() => { ScrollTrigger.refresh(); scrollTo(deep, true); });
     gsap.ticker.lagSmoothing(0);
     // below-the-fold images load once the hero has painted: near ones as you approach, the rest in idle time
     const lazy = $$('img[data-src]');
     const load = (img) => { if (img.dataset.src) { img.src = img.dataset.src; img.removeAttribute('data-src'); } };
     const iio = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { iio.unobserve(e.target); load(e.target); } }), { rootMargin: '150% 0px' });
     lazy.forEach((img) => iio.observe(img));
-    idle(() => lazy.forEach(load), 4000);
+    // and then all the rest at once, at low priority, so nothing below the fold is still loading when it arrives
+    idle(() => lazy.forEach((img) => { img.fetchPriority = 'low'; load(img); }), 800);
+    idle(() => { const a = $('#player-audio'); if (a && a.preload === 'none') a.preload = 'metadata'; }, 3000);
     // fetch the 3D chunk into cache at low priority, now that the page itself is done
     const chunk = document.querySelector('meta[name="scenes-chunk"]')?.content;
     if (webgl && chunk) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = chunk; document.head.append(l); }
@@ -225,7 +234,7 @@ async function start(loader) {
     // WebGL starts the moment someone moves, touches, scrolls or types (or after a few quiet seconds).
     const go = () => { ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'keydown', 'scroll'].forEach((t) => window.removeEventListener(t, go)); clearTimeout(timer); enhance(); };
     ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'keydown', 'scroll'].forEach((t) => window.addEventListener(t, go, { passive: true }));
-    const timer = setTimeout(go, 6000);
+    const timer = setTimeout(go, 1500); // (or as soon as the page is quiet: the scenes are ready before you reach them)
   });
 
   // Looping CSS animations pause off screen

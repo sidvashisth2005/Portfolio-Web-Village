@@ -342,21 +342,27 @@ export async function buildVillage(scene, { mobile, portrait, heightAt }) {
   });
 
   await breathe();
-  // the great gate: two timber pillars under a tiled roof, doors that swing open as you arrive
-  const GZ = LAYOUT.gateZ;
+  // the great gate: two timber pillars under a tiled roof, doors that swing open as you arrive. Modelled at 1:1 and
+  // built half again as big (GS, about the gate's own line), so it stands over the village wall
+  const GZ = LAYOUT.gateZ, GS = 1.5;
+  const GM = new THREE.Matrix4().makeTranslation(0, 0, GZ).multiply(new THREE.Matrix4().makeScale(GS, GS, GS)).multiply(new THREE.Matrix4().makeTranslation(0, 0, -GZ));
+  const gadd = (k, geo) => bins.add(k, geo.applyMatrix4(GM));
+  const gate = new THREE.Group();
+  gate.position.z = GZ * (1 - GS); gate.scale.setScalar(GS);
+  g.add(gate);
   [-1, 1].forEach((s) => {
-    bins.add('wood', box(6, 30, 6, 0x5a3424, { at: [s * 17, 15, GZ] }));
-    bins.add('stone', box(8, 3, 8, 0x7f6f66, { at: [s * 17, 1.5, GZ] }));
+    gadd('wood', box(6, 30, 6, 0x5a3424, { at: [s * 17, 15, GZ] }));
+    gadd('stone', box(8, 3, 8, 0x7f6f66, { at: [s * 17, 1.5, GZ] }));
     // watch towers flanking the gate
-    bins.add('plaster', box(12, 22, 10, 0xe9dcc6, { at: [s * 29, 11, GZ - 2] }));
-    const m = new THREE.Matrix4().makeTranslation(s * 29, 22, GZ - 2);
-    bins.addAll(gableRoof(12, 10, 3.2, 1.6, 0x4a4552).map((p) => ['roof', p]), m);
+    gadd('plaster', box(12, 30, 10, 0xe9dcc6, { at: [s * 29, 15, GZ - 2] }));
+    const m = new THREE.Matrix4().makeTranslation(s * 29, 30, GZ - 2);
+    bins.addAll(gableRoof(12, 10, 3.2, 1.6, 0x4a4552).map((p) => ['roof', p]), GM.clone().multiply(m));
   });
-  bins.add('wood', box(42, 3, 7, 0x4a2e22, { at: [0, 30, GZ] }));
-  bins.add('wood', box(38, 1.4, 6, 0x5a3424, { at: [0, 26.5, GZ] }));
+  gadd('wood', box(42, 3, 7, 0x4a2e22, { at: [0, 30, GZ] }));
+  gadd('wood', box(38, 1.4, 6, 0x5a3424, { at: [0, 26.5, GZ] }));
   // the ridge runs across the gate
-  bins.addAll(gableRoof(9, 42, 5, 2.6, 0x3a3540).map((p) => ['roof', p]), new THREE.Matrix4().compose(new THREE.Vector3(0, 31.5, GZ), new THREE.Quaternion().setFromAxisAngle(up, Math.PI / 2), new THREE.Vector3(1, 1, 1)));
-  colliders.push([-17, GZ, 5, 32], [17, GZ, 5, 32], [-29, GZ - 2, 8, 26], [29, GZ - 2, 8, 26]);
+  bins.addAll(gableRoof(9, 42, 5, 2.6, 0x3a3540).map((p) => ['roof', p]), GM.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(0, 31.5, GZ), new THREE.Quaternion().setFromAxisAngle(up, Math.PI / 2), new THREE.Vector3(1, 1, 1))));
+  colliders.push([-17 * GS, GZ, 5 * GS, 32 * GS], [17 * GS, GZ, 5 * GS, 32 * GS], [-29 * GS, GZ - 2 * GS, 8 * GS, 26 * GS], [29 * GS, GZ - 2 * GS, 8 * GS, 26 * GS]);
   const plaque = textTexture((x, w, h) => {
     x.fillStyle = '#2a1410'; x.fillRect(0, 0, w, h);
     x.strokeStyle = '#c9a45c'; x.lineWidth = 10; x.strokeRect(12, 12, w - 24, h - 24);
@@ -365,10 +371,10 @@ export async function buildVillage(scene, { mobile, portrait, heightAt }) {
   }, 512, 220);
   const pl = new THREE.Mesh(new THREE.PlaneGeometry(11, 4.7), new THREE.MeshBasicMaterial({ map: plaque, fog: true }));
   pl.position.set(0, 28.6, GZ + 3.6);
-  g.add(pl);
+  gate.add(pl);
   [-1, 1].forEach((s) => {
-    lanterns.push([s * 10, 23.6, GZ + 4.4]);
-    bins.add('wood', box(0.15, 1.6, 0.15, DARK, { at: [s * 10, 25.4, GZ + 4.4] }));
+    lanterns.push([s * 10 * GS, 23.6 * GS, GZ + 4.4 * GS]);
+    gadd('wood', box(0.15, 1.6, 0.15, DARK, { at: [s * 10, 25.4, GZ + 4.4] }));
   });
   const doorTex = textTexture((x, w, h) => {
     x.fillStyle = '#6b3a26'; x.fillRect(0, 0, w, h);
@@ -385,13 +391,13 @@ export async function buildVillage(scene, { mobile, portrait, heightAt }) {
     const dm = new THREE.Mesh(new THREE.BoxGeometry(14, 25, 1), [toon(0x5a3424), toon(0x5a3424), toon(0x5a3424), toon(0x5a3424), new THREE.MeshToonMaterial({ map: doorTex }), toon(0x5a3424)]);
     dm.position.set(-s * 7, 12.5, 0);
     pivot.add(dm);
-    g.add(pivot);
+    gate.add(pivot);
     return { pivot, s };
   });
   // the portrait, hung on the gate as a long scroll (kakejiku): paper, the ink portrait, and 作る戦略家
   const scroll = new THREE.Group();
   scroll.position.set(-23.5, 0, GZ + 4.2);
-  g.add(scroll);
+  gate.add(scroll);
   scroll.add(new THREE.Mesh(new THREE.PlaneGeometry(9.6, 23), toon(0xefe4cf)));
   scroll.children[0].position.y = 15;
   const pm = new THREE.Mesh(new THREE.PlaneGeometry(8, 9.6), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true }));
@@ -444,7 +450,7 @@ export async function buildVillage(scene, { mobile, portrait, heightAt }) {
   // paper lanterns: red with a warm glow, hung at shops and strung over the main street
   for (let z = GZ - 14; z > 70; z -= 9) lanterns.push([(r() - 0.5) * 6, 10.4 - Math.sin(((z % 26) / 26) * Math.PI) * 1.2, z]);
   const sc = new THREE.Vector3();
-  const lsize = (y) => (y > 20 ? 2.6 : 1); // the gate's pair are huge
+  const lsize = (y) => (y > 20 ? 3.6 : 1); // the gate's pair are huge
   const lg = new THREE.InstancedMesh(new THREE.SphereGeometry(0.85, 12, 8).scale(1, 1.15, 1), glow(0xff5a3a), lanterns.length);
   lanterns.forEach(([x, y, z], i) => { m4.compose(new THREE.Vector3(x, y, z), q.identity(), sc.setScalar(lsize(y))); lg.setMatrixAt(i, m4); });
   g.add(lg);

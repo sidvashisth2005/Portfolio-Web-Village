@@ -136,9 +136,11 @@ export function createMoves(canvas, moves, images, shared) {
   function resize() {
     fitRenderer(renderer, camera, canvas);
     const wide = window.innerWidth >= 1100;
-    const s = window.innerWidth < 900 ? 0.62 : wide ? 0.78 : 0.8;
+    // (on a phone the photograph sits between the tabs above and the title block below, a little smaller)
+    const phone = window.innerWidth < 760;
+    const s = phone ? 0.5 : window.innerWidth < 900 ? 0.62 : wide ? 0.78 : 0.8;
     scene.scale.setScalar(s);
-    scene.position.set(wide ? 1.7 : 0, window.innerWidth < 1100 ? 0.9 : 0, 0);
+    scene.position.set(wide ? 1.7 : 0, phone ? 1.1 : window.innerWidth < 1100 ? 0.9 : 0, 0);
   }
   resize();
   window.addEventListener('resize', resize);
