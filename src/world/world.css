@@ -170,6 +170,8 @@ kbd { font: inherit; padding: 1px 6px; border: 1px solid rgba(244, 242, 238, .35
 .w-chapter { position: fixed; left: 0; right: 0; top: var(--lbt); bottom: var(--lbb); z-index: 11; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 0 var(--gutter); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; transform: scale(1.04); transition: opacity .3s ease-in, transform .3s ease-in, visibility 0s .3s; }
 .w-chapter::before { content: ''; position: absolute; left: 50%; top: 50%; width: min(1100px, 120vw); height: 80%; translate: -50% -50%; z-index: -1; background: radial-gradient(closest-side, rgba(8, 3, 6, .72), rgba(8, 3, 6, .3) 60%, transparent); }
 .w-chapter.is-on { opacity: 1; visibility: visible; transform: none; transition: opacity .7s var(--ease-out), transform 2.4s var(--ease-out), visibility 0s; }
+/* a chapter's card tied to the scroll: its fade and its slow settle follow the scroll, no timing of their own */
+.w-chapter.is-scroll { visibility: visible; opacity: var(--k, 0); transform: scale(calc(1.05 - .05 * var(--k, 0))) translateY(calc((1 - var(--k, 0)) * 18px)); transition: none; }
 .is-roaming .w-chapter { visibility: hidden !important; }
 .is-titling .w-panel.is-on { opacity: 0; visibility: hidden; transform: translateY(24px); }
 .w-chapter__no { margin: 0; display: flex; align-items: center; gap: 16px; font: 700 clamp(13px, 1.1vw, 16px)/1 var(--f-body); font-stretch: 125%; letter-spacing: .42em; text-transform: uppercase; color: var(--soft); }

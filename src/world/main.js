@@ -367,6 +367,30 @@ const panels = [...document.querySelectorAll('.w-panel')].map((el) => {
   el.dataset.range = `${(i - sh[1]) / N},${(i + sh[2]) / N}`;
   return { el, r: [(i - sh[1]) / N, (i + sh[2]) / N], on: false };
 }).filter(Boolean);
+// Every panel must sit inside the frame, between the header bar and the bottom bar, on any screen: one that is
+// too tall for the space it has (a short laptop window, a zoomed browser) is scaled down about its anchored edge
+// until it fits, rather than running under the bars.
+const barT = $('.w-bar--t'), barB = $('.w-bar--b');
+function fitPanels() {
+  const top = barT.getBoundingClientRect().bottom + 12, bottom = barB.getBoundingClientRect().top - 14;
+  panels.forEach(({ el }) => {
+    el.style.scale = '';
+    const cs = getComputedStyle(el), ty = new DOMMatrixReadOnly(cs.transform === 'none' ? undefined : cs.transform).m42;
+    const r = el.getBoundingClientRect(), t = r.top - ty, b = r.bottom - ty, h = b - t;
+    if (!h || (t >= top && b <= bottom)) return;
+    const fromBottom = cs.top === 'auto' || (cs.bottom !== 'auto' && parseFloat(cs.bottom) > 0 && !el.matches('.w-panel--right, .w-panel--left, .w-panel--center, .w-panel--end'));
+    const room = fromBottom ? b - top : el.matches('.w-panel--top') ? bottom - t : bottom - top;
+    const k = Math.max(0.55, Math.min(1, room / h));
+    if (k >= 0.999) return;
+    const x = cs.right !== 'auto' && cs.left === 'auto' ? 'right' : cs.left !== 'auto' && cs.right === 'auto' && !el.matches('.w-panel--center, .w-panel--end, .w-panel--top, .w-panel--low') ? 'left' : 'center';
+    el.style.transformOrigin = `${x} ${fromBottom ? 'bottom' : el.matches('.w-panel--top') ? 'top' : 'center'}`;
+    el.style.scale = k.toFixed(3);
+  });
+}
+let fitT = 0;
+window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(fitPanels, 120); });
+document.fonts?.ready.then(fitPanels);
+fitPanels();
 function updatePanels(p) {
   panels.forEach((x) => {
     const on = p >= x.r[0] && p < x.r[1];
@@ -380,31 +404,55 @@ const pad = (n) => String(n).padStart(2, '0');
 let capAt = -1, capOn = false, capOff = -1e9, chapter = -1, rolling = false;
 // The title card: it comes up when the camera settles on a new chapter, and goes the moment the visitor scrolls on
 // (or after a few seconds). While it is up, the chapter's text waits.
-let pending = -1, cardOn = false, cardAt = 0, cardTimer = 0, still = 0;
-function showCard(c) {
+let cardOn = false, cardAt = 0, cardTimer = 0, still = 0;
+function fillCard(c) {
   const [, no, title, sub] = CHAPTERS[c], fin = no === '終';
   card.querySelector('.w-chapter__kj').textContent = fin ? '終章' : `第${no}章`;
   card.querySelector('.w-chapter__n').textContent = fin ? 'Finale' : `Chapter ${pad(c + 1)}`;
   card.querySelector('.w-chapter__t').textContent = title;
   card.querySelector('.w-chapter__s').textContent = sub;
+}
+function showCard(c) {
+  fillCard(c); shown = c;
+  card.classList.remove('is-scroll');
   card.classList.add('is-on');
   document.body.classList.add('is-titling');
   cardOn = true; cardAt = progress;
   clearTimeout(cardTimer); cardTimer = setTimeout(hideCard, 2600);
 }
 function hideCard() {
+  cardK = -1; // the scroll card redraws itself next frame
   if (!cardOn) return;
   cardOn = false;
   clearTimeout(cardTimer);
   card.classList.remove('is-on');
   document.body.classList.remove('is-titling');
 }
+// Every other chapter's card is tied to the scroll itself, not to a timer: it rises as the camera comes in to the
+// chapter's first, wide shot, holds while the camera arrives there, and clears as that shot's own text comes in. So
+// it is always at its place, however fast the visitor scrolls, and scrolling back brings it back.
+const OPENERS = CHAPTERS.map((c, k) => [stop(c[0]), k]).filter(([s, k]) => k > 0 && s > 0);
+const ramp = (x, a, b) => Math.min(1, Math.max(0, (x - a) / (b - a)));
+let shown = -1, cardK = -1;
 function updateCard(dt) {
-  // scrolling on clears the card at once
-  if (cardOn && Math.abs(progress - cardAt) > 0.4 / N / 100) hideCard();
   // the camera has settled: the scroll has stopped and the rail has caught up with it
   still = Math.abs(progress - smooth) < 0.02 / N ? still + dt : 0;
-  if (pending >= 0 && rolling && still > 0.15) { showCard(pending); pending = -1; }
+  // the opening card plays on its own, until the visitor scrolls
+  if (cardOn) { if (Math.abs(progress - cardAt) > 0.4 / N / 100) hideCard(); return; }
+  if (!rolling) return;
+  const u = smooth * N;
+  let k = 0, c = -1;
+  for (const [s, ch] of OPENERS) {
+    const v = ramp(u, s - 0.64, s - 0.5) * (1 - ramp(u, s - 0.18, s - 0.06));
+    if (v > k) { k = v; c = ch; }
+  }
+  if (c >= 0 && c !== shown) { fillCard(c); shown = c; }
+  if (Math.abs(k - cardK) < 0.002) return;
+  cardK = k;
+  card.style.setProperty('--k', k.toFixed(3));
+  card.classList.toggle('is-scroll', k > 0.001);
+  card.classList.toggle('is-on', k > 0.5);
+  document.body.classList.toggle('is-titling', k > 0.3);
 }
 function updateFilm(i, d) {
   // swap the caption only once the old one has faded out
@@ -420,9 +468,6 @@ function updateFilm(i, d) {
     chapter = ch;
     markChapter(ch);
     slate.innerHTML = `<b>${CHAPTERS[ch][1] === '終' ? 'Finale' : `Ch. ${pad(ch + 1)}`}</b> ${CHAPTERS[ch][2]}<span>Shot ${pad(i + 1)} / ${pad(N + 1)}</span>`;
-    // a new chapter: its text waits until its title card has played
-    pending = ch; hideCard();
-    if (rolling) document.body.classList.add('is-titling');
   } else slate.lastChild && (slate.lastChild.textContent = `Shot ${pad(i + 1)} / ${pad(N + 1)}`);
 }
 
@@ -660,7 +705,7 @@ async function cutTo(i) {
   progress = smooth = i / N; navTo = -1;
   setTimeout(() => fade(false), 80);
 }
-const here = () => (navTo >= 0 ? navTo : Math.round(progress * N));
+const here = () => Math.round(navTo >= 0 ? navTo : progress * N);
 const step = (d) => { unfresh(); const i = Math.max(0, Math.min(N, here() + d)); if (i !== here() || navTo < 0) goTo(i, 1.9); };
 
 // the chapter map: one mark per chapter, spaced by how much of the journey it takes
@@ -680,7 +725,7 @@ function markChapter(ch) {
 // chapter, until the end; any scroll, swipe or key hands control back
 const playBtn = $('#w-play-tour');
 const hasPanel = new Set(Object.values(SHOW).map((x) => stop(x[0])));
-let playing = false, held = 0;
+let playing = false, held = 0, titleAt = -1;
 function playTour(on = !playing) {
   if (on === playing) return;
   playing = on;
@@ -688,7 +733,7 @@ function playTour(on = !playing) {
   playBtn.setAttribute('aria-pressed', String(on));
   playBtn.setAttribute('aria-label', on ? 'Pause the tour' : 'Play the tour');
   playBtn.querySelector('.w-ctl__t').textContent = on ? 'Pause' : 'Play';
-  held = 0;
+  held = 0; titleAt = -1;
   if (on) {
     unfresh(); seen('play');
     if (roaming) setRoam(false);
@@ -699,12 +744,17 @@ function playTour(on = !playing) {
 function updateTour(dt) {
   if (!playing) return;
   if (inside || lenis?.isStopped || document.hidden) return;
-  if (navTo >= 0 || cardOn || pending >= 0 || still < 0.15) { if (held < 50) held = 0; return; }
+  if (navTo >= 0 || cardOn || still < 0.15) { if (held < 50) held = 0; return; }
   held += dt;
+  // a new chapter: the tour stops first where its title card is up, then moves on to the shot itself
+  if (titleAt >= 0) { if (held >= 2.2) { const s = titleAt; titleAt = -1; held = 0; goTo(s, 1.1); } return; }
   const i = here();
   if (i >= N) { playTour(false); return; }
   const hold = hasPanel.has(i) ? 4.2 : 1.8; // long enough to read a panel; a passing shot just breathes
-  if (held >= hold) { held = 0; goTo(i + 1, 2.2); }
+  if (held >= hold) {
+    held = 0;
+    if (OPENERS.some(([s]) => s === i + 1)) { titleAt = i + 1; goTo(i + 1 - 0.34, 2.2); } else goTo(i + 1, 2.2);
+  }
 }
 playBtn.addEventListener('click', () => playTour());
 $('#w-prev').addEventListener('click', () => { playTour(false); step(-1); });
@@ -977,7 +1027,7 @@ build().then(() => {
     wl.classList.add('is-cut');
     document.body.classList.remove('is-loading');
     // the opening title card plays first, as the halves part; the name comes in after it
-    rolling = true; pending = -1;
+    rolling = true;
     showCard(0);
     setTimeout(() => wl.remove(), 1600);
   }, 250);
