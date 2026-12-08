@@ -475,7 +475,7 @@ async function setupScroll({ scrollTo }) {
         // one thing at a time: the title holds the stage alone, lifts away, and only then does the spiral gather
         head.style.opacity = 1 - cl(p / 0.08);
         head.style.transform = `translateX(-50%) translateY(${-cl(p / 0.08) * 90}px)`;
-        vIn = cl((p - 0.05) / 0.15);
+        vIn = cl((p - 0.085) / 0.14); // only once the title has gone: never the two at once
         S.vortex.vis = vIn;
         // the spiral keeps turning to the end; as the podcast slides up over it, it settles back into the dark
         vStage.style.opacity = (1 - 0.7 * cover).toFixed(3);
@@ -523,6 +523,21 @@ async function setupScroll({ scrollTo }) {
   // fonts and late images can still move things: measure again once the page has fully loaded (it may already have)
   if (document.readyState === 'complete') requestAnimationFrame(() => ScrollTrigger.refresh());
   else window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
+  // ...and so can content that arrives later (the live GitHub list in the trophy room adds a few hundred pixels):
+  // every pin below it would otherwise start that much too early, so the spiral would pin over the section before it
+  // and the podcast would let go before the closing card had covered it. Whenever the page's height changes outside
+  // a refresh, measure again.
+  if (window.ResizeObserver) {
+    const page = $('#main');
+    let refreshing = false, known = page.offsetHeight, t = 0;
+    ScrollTrigger.addEventListener('refreshInit', () => { refreshing = true; });
+    ScrollTrigger.addEventListener('refresh', () => { refreshing = false; known = page.offsetHeight; });
+    new ResizeObserver(() => {
+      if (refreshing || Math.abs(page.offsetHeight - known) < 2) return;
+      clearTimeout(t);
+      t = setTimeout(() => ScrollTrigger.refresh(), 150);
+    }).observe(page);
+  }
 }
 
 /* ---------------- Experience ---------------- */
