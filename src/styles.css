@@ -398,8 +398,8 @@ main, .footer { position: relative; z-index: 1; }
 .no-webgl .vortex__fallback img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 10px; }
 
 /* ---------- On air ---------- */
-.onair { position: relative; height: 100vh; height: 100svh; }
-.onair__sticky { position: relative; height: 100vh; height: 100svh; overflow: hidden; transform-origin: 50% 0; background: linear-gradient(to bottom, rgba(6, 6, 8, 0), rgba(6, 6, 8, .9) 160px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 90px 16px 60px; }
+.onair { position: relative; z-index: 3; height: 100vh; height: 100svh; }
+.onair__sticky { position: relative; height: 100vh; height: 100svh; overflow: hidden; transform-origin: 50% 0; background: var(--void); box-shadow: 0 -1px 0 rgba(244, 242, 238, .08), 0 -48px 90px rgba(0, 0, 0, .7); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 90px 16px 60px; }
 .onair__lines { position: absolute; inset: 0; width: 100%; height: 100%; }
 .onair__corner { position: absolute; bottom: 0; height: 78vh; width: auto; max-width: none; filter: grayscale(1) contrast(1.2) brightness(.7); pointer-events: none; }
 .onair__corner--l { left: -2vw; }
@@ -425,7 +425,9 @@ main, .footer { position: relative; z-index: 1; }
 @keyframes bob { 50% { transform: translate(-50%, 8px); } }
 
 /* ---------- Footer ---------- */
-.footer { padding: 40px clamp(12px, 2vw, 28px) calc(24px + env(safe-area-inset-bottom, 0px)); background: var(--void); }
+.footer { position: relative; z-index: 4; padding: 40px clamp(12px, 2vw, 28px) calc(24px + env(safe-area-inset-bottom, 0px)); background: var(--void); box-shadow: 0 -1px 0 rgba(244, 242, 238, .08), 0 -48px 90px rgba(0, 0, 0, .7); }
+/* the stacked sections: pulls the next one up a screen so it rises over the pinned one before (set in main.js) */
+.stack-pull { height: 0; }
 .footer__card { position: relative; max-width: 1400px; margin: 0 auto; min-height: 900px; display: flex; flex-direction: column; align-items: center; padding: 0 clamp(20px, 4vw, 56px) 120px; overflow: hidden; border-radius: 28px; }
 .footer__shape { position: absolute; inset: 0; width: 100%; height: 100%; }
 .footer__notch { position: relative; margin-top: 8px; text-decoration: none; }
@@ -801,3 +803,5 @@ html.dlg-open { overflow: hidden; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .strip-reveal__text { opacity: 1; }
 }
+/* phones: the podcast is taller than the screen, so it starts under the header instead of being centred (which cut its title off) */
+@media (max-width: 760px) { .onair__sticky { justify-content: flex-start; gap: 18px; padding-top: 84px; } }

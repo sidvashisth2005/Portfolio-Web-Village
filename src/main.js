@@ -456,22 +456,30 @@ async function setupScroll({ scrollTo }) {
   // VORTEX: pinned spiral, header lifts away, counter climbs
   const counter = $('#vortex-count');
   if (!reduce) {
-    let vIn = 0, vOut = 0;
-    const vFoot = $$('.vortex__counter, .vortex__note');
+    let vIn = 0;
+    const SPIN = mobile ? 1800 : 3200; // the spiral's own stretch of scroll
+    const vStage = $('.vortex__sticky');
+    // the sections from here on stack: each one is pinned a screen longer while the next rises over it like a
+    // card laid on top, so there's never an empty frame between them and nothing has to vanish first
+    const pull = () => $$('.stack-pull').forEach((el) => (el.style.marginTop = `${-window.innerHeight}px`));
+    pull();
+    ScrollTrigger.addEventListener('refreshInit', pull);
     ScrollTrigger.create({
-      trigger: '#flashbacks', pinSpacer: '#sp-flashbacks', start: 'top top', end: () => `+=${mobile ? 1800 : 3200}`, pin: true, anticipatePin: 1, scrub: true, invalidateOnRefresh: true,
+      trigger: '#flashbacks', pinSpacer: '#sp-flashbacks', start: 'top top', end: () => `+=${SPIN + window.innerHeight}`, pin: true, anticipatePin: 1, scrub: true, invalidateOnRefresh: true,
       onUpdate: (self) => {
-        S.vortex.progress = self.progress;
-        counter.textContent = Math.round(self.progress * 6199).toLocaleString('en-IN');
-        const head = $('#vortex-head'), cl = gsap.utils.clamp(0, 1);
+        const cl = gsap.utils.clamp(0, 1), s = self.scroll() - self.start;
+        const p = cl(s / SPIN), cover = cl((s - SPIN) / window.innerHeight);
+        S.vortex.progress = p;
+        counter.textContent = Math.round(p * 6199).toLocaleString('en-IN');
+        const head = $('#vortex-head');
         // one thing at a time: the title holds the stage alone, lifts away, and only then does the spiral gather
-        head.style.opacity = 1 - cl(self.progress / 0.08);
-        head.style.transform = `translateX(-50%) translateY(${-cl(self.progress / 0.08) * 90}px)`;
-        vIn = cl((self.progress - 0.05) / 0.15);
-        // the last stretch of the pin scatters the spiral; the podcast is already rising behind it
-        vOut = cl((self.progress - 0.9) / 0.1);
-        S.vortex.vis = vIn * (1 - vOut);
-        for (const el of vFoot) el.style.opacity = 1 - vOut;
+        head.style.opacity = 1 - cl(p / 0.08);
+        head.style.transform = `translateX(-50%) translateY(${-cl(p / 0.08) * 90}px)`;
+        vIn = cl((p - 0.05) / 0.15);
+        S.vortex.vis = vIn;
+        // the spiral keeps turning to the end; as the podcast slides up over it, it settles back into the dark
+        vStage.style.opacity = (1 - 0.7 * cover).toFixed(3);
+        vStage.style.transform = cover ? `scale(${(1 - 0.06 * cover).toFixed(4)})` : '';
       },
     });
     S.vortex.vis = 0;
@@ -488,10 +496,10 @@ async function setupScroll({ scrollTo }) {
       .fromTo('#corner-r', { xPercent: 45, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: 0.5, ease: 'power3.out' }, 0.1)
       .fromTo('.onair__title', { y: 50, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.4 }, 0)
       .fromTo('#player', { scale: 0.86, y: 60, autoAlpha: 0 }, { scale: 1, y: 0, autoAlpha: 1, duration: 0.6, ease: 'power2.out' }, 0.25);
-    ScrollTrigger.create({ trigger: '#onair', pinSpacer: '#sp-onair', start: 'top top', end: () => `+=${mobile ? 500 : 800}`, pin: true, anticipatePin: 1, invalidateOnRefresh: true });
-    // on the way out the stage dims and settles back while the closing card rises over it, instead of being shoved off
-    gsap.fromTo('#onair .onair__sticky', { autoAlpha: 1, scale: 1, y: 0 }, { autoAlpha: 0, scale: 0.96, y: 40, ease: 'power1.in', immediateRender: false,
-      scrollTrigger: { trigger: '#sp-onair', start: 'bottom bottom', end: 'bottom 55%', scrub: 0.4, invalidateOnRefresh: true } });
+    ScrollTrigger.create({ trigger: '#onair', pinSpacer: '#sp-onair', start: 'top top', end: () => `+=${(mobile ? 500 : 800) + window.innerHeight}`, pin: true, anticipatePin: 1, invalidateOnRefresh: true });
+    // on the way out the closing card slides up over the podcast, which settles back into the dark beneath it
+    gsap.fromTo('#onair .onair__sticky', { opacity: 1, scale: 1 }, { opacity: 0.3, scale: 0.94, ease: 'none', immediateRender: false,
+      scrollTrigger: { trigger: '#contact', start: 'top bottom', end: 'top top', scrub: true, invalidateOnRefresh: true } });
   }
 
   await yieldNow();
