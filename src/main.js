@@ -336,7 +336,7 @@ async function setupScroll({ scrollTo }) {
   };
   if (webgl && !reduce) {
     dualST = ScrollTrigger.create({
-      trigger: '#duality', pinSpacer: '#sp-duality', start: 'top top', end: () => `+=${mobile ? 1300 : 1700}`, pin: true, invalidateOnRefresh: true,
+      trigger: '#duality', pinSpacer: '#sp-duality', start: 'top top', end: () => `+=${mobile ? 1300 : 1700}`, pin: true, anticipatePin: 1, invalidateOnRefresh: true,
       onUpdate: (self) => {
         const p = self.progress;
         const st = S.duality;
@@ -404,7 +404,7 @@ async function setupScroll({ scrollTo }) {
     };
     gsap.to(track, {
       x: () => -dist(), ease: 'none', onUpdate: update,
-      scrollTrigger: { trigger: '#numbers', pinSpacer: '#sp-numbers', start: 'top top', end: () => `+=${dist() * 1.15}`, pin: true, scrub: 0.6, invalidateOnRefresh: true },
+      scrollTrigger: { trigger: '#numbers', pinSpacer: '#sp-numbers', start: 'top top', end: () => `+=${dist() * 1.15}`, pin: true, anticipatePin: 1, scrub: 0.6, invalidateOnRefresh: true },
     });
     gsap.to('#stats-bgtype', { xPercent: -30, ease: 'none', scrollTrigger: { trigger: '#numbers', start: 'top top', end: () => `+=${dist() * 1.15}`, scrub: 1, invalidateOnRefresh: true } });
     cardsEls.forEach((c) => setCard(c, 0));
@@ -431,7 +431,7 @@ async function setupScroll({ scrollTo }) {
   let movesST = null;
   if (!reduce) {
     movesST = ScrollTrigger.create({
-      trigger: '#moves', pinSpacer: '#sp-moves', start: 'top top', end: () => `+=${(mobile ? 700 : 950) * (n - 1)}`, pin: true, scrub: true, invalidateOnRefresh: true,
+      trigger: '#moves', pinSpacer: '#sp-moves', start: 'top top', end: () => `+=${(mobile ? 700 : 950) * (n - 1)}`, pin: true, anticipatePin: 1, scrub: true, invalidateOnRefresh: true,
       onUpdate: (self) => {
         const t = self.progress * (n - 1);
         S.moves.target = t;
@@ -457,7 +457,7 @@ async function setupScroll({ scrollTo }) {
   const counter = $('#vortex-count');
   if (!reduce) {
     ScrollTrigger.create({
-      trigger: '#flashbacks', pinSpacer: '#sp-flashbacks', start: 'top top', end: () => `+=${mobile ? 1800 : 3200}`, pin: true, scrub: 0.5, invalidateOnRefresh: true,
+      trigger: '#flashbacks', pinSpacer: '#sp-flashbacks', start: 'top top', end: () => `+=${mobile ? 1800 : 3200}`, pin: true, anticipatePin: 1, scrub: true, invalidateOnRefresh: true,
       onUpdate: (self) => {
         S.vortex.progress = self.progress;
         counter.textContent = Math.round(self.progress * 6199).toLocaleString('en-IN');
@@ -469,14 +469,15 @@ async function setupScroll({ scrollTo }) {
   } else if (webgl) S.vortex.progress = 0.3;
 
   await yieldNow();
-  // ON AIR: corner cut-outs slide in, card expands
+  // ON AIR: the corner cut-outs, the title and the player come in while the section scrolls up into view (so there's
+  // never an empty frame or a shrunken card on the way in), then the section holds while you read or press play
   if (!reduce) {
-    gsap.timeline({ scrollTrigger: { trigger: '#onair', pinSpacer: '#sp-onair', start: 'top top', end: () => `+=${mobile ? 1000 : 1800}`, pin: true, scrub: 0.6, invalidateOnRefresh: true } })
-      .fromTo('#corner-l', { xPercent: -60, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: 0.4, ease: 'power3.out' }, 0)
-      .fromTo('#corner-r', { xPercent: 60, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: 0.4, ease: 'power3.out' }, 0)
-      .fromTo('.onair__title', { y: 60, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.3 }, 0.05)
-      .fromTo('#player', { scale: 0.42, autoAlpha: 0.4, borderRadius: 40 }, { scale: 1, autoAlpha: 1, borderRadius: 22, duration: 0.55, ease: 'power2.out' }, 0.15)
-      .to({}, { duration: 0.3 });
+    gsap.timeline({ scrollTrigger: { trigger: '#onair', start: 'top 85%', end: 'top 5%', scrub: 0.6, invalidateOnRefresh: true } })
+      .fromTo('#corner-l', { xPercent: -45, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: 0.5, ease: 'power3.out' }, 0.1)
+      .fromTo('#corner-r', { xPercent: 45, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: 0.5, ease: 'power3.out' }, 0.1)
+      .fromTo('.onair__title', { y: 50, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.4 }, 0)
+      .fromTo('#player', { scale: 0.86, y: 60, autoAlpha: 0 }, { scale: 1, y: 0, autoAlpha: 1, duration: 0.6, ease: 'power2.out' }, 0.25);
+    ScrollTrigger.create({ trigger: '#onair', pinSpacer: '#sp-onair', start: 'top top', end: () => `+=${mobile ? 500 : 800}`, pin: true, anticipatePin: 1, invalidateOnRefresh: true });
   }
 
   await yieldNow();
@@ -497,7 +498,9 @@ async function setupScroll({ scrollTo }) {
     onLeaveBack: () => gsap.to('#header-logo', { autoAlpha: 1, y: 0, duration: 0.3 }),
   });
 
-  window.addEventListener('load', () => ScrollTrigger.refresh());
+  // fonts and late images can still move things: measure again once the page has fully loaded (it may already have)
+  if (document.readyState === 'complete') requestAnimationFrame(() => ScrollTrigger.refresh());
+  else window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
 }
 
 /* ---------------- Level-up screen ---------------- */
@@ -558,7 +561,7 @@ function setupLevel(scrollTo) {
 
   if (reduce) { $('#lvl').classList.add('is-static'); return; }
   const st = ScrollTrigger.create({
-    trigger: '#lvl', pinSpacer: '#sp-lvl', start: 'top top', end: () => `+=${(mobile ? 650 : 800) * n}`, pin: true, invalidateOnRefresh: true,
+    trigger: '#lvl', pinSpacer: '#sp-lvl', start: 'top top', end: () => `+=${(mobile ? 650 : 800) * n}`, pin: true, anticipatePin: 1, invalidateOnRefresh: true,
     onUpdate: (self) => {
       $('#lvl').style.setProperty('--p', self.progress);
       go(Math.min(n - 1, Math.floor(self.progress * n * 0.999 + 0.0001)));

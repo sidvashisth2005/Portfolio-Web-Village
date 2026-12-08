@@ -1,9 +1,17 @@
 import * as THREE from 'three';
-import { makeRenderer, bentPlane, fitRenderer, isMobile, lerp, adopt, compileAsync } from './utils.js';
+import { makeRenderer, bentPlane, fitRenderer, isMobile, adopt, compileAsync } from './utils.js';
 import { fitCover } from './orbit.js';
 
-// A descending spiral tower of curved photo strips. Scroll spins it and lifts it past the camera
-// while a cut-out of Siddhant free-falls through the middle.
+// A descending spiral tower of curved photo strips. Scroll spins it and lifts it past the camera while a cut-out of
+// Siddhant free-falls through the middle.
+// The helix wraps: a strip that rises off the top of the frame comes back in below it, so the spiral never runs out
+// however far the pin goes (it used to end in an empty frame). The strips are opaque and the cut-out is drawn last,
+// over everything, so nothing flickers in and out of depth order while it turns.
+const STEP_Y = 0.5; // each strip sits this far below the one before
+// the helix's height before it repeats: taller than the frame on every screen, so the wrap is never seen; 52 strips
+// turn almost exactly six times round, so the strip that wraps lands where the helix would have put it anyway
+const SPAN = 26;
+const LIFT = 14; // how far the whole helix rises over the pin
 export function createVortex(canvas, textures, fallerTex, shared) {
   const renderer = makeRenderer(canvas, { alpha: true, antialias: !isMobile() });
   const scene = new THREE.Scene();
@@ -16,31 +24,35 @@ export function createVortex(canvas, textures, fallerTex, shared) {
   scene.add(tower);
   const pw = 2.9, ph = 1.9;
   const geo = bentPlane(pw, ph, radius, isMobile() ? 12 : 24);
-  const count = textures.length * 2;
-  const fitted = textures.map((src) => { const t = src.clone(); t.needsUpdate = true; fitCover(t, pw / ph); return t; });
+  const count = Math.round(SPAN / STEP_Y);
+  // one material per photo, shared by its strips
+  const mats = textures.map((src) => {
+    const t = src.clone(); t.needsUpdate = true; fitCover(t, pw / ph);
+    return new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide });
+  });
+  const pivots = [];
   for (let i = 0; i < count; i++) {
-    const tex = fitted[i % textures.length];
-    const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, transparent: true, opacity: 0.96 });
-    const m = new THREE.Mesh(geo, mat);
-    // each strip covers pw / radius radians of the circle; step just past that so neighbours never overlap
-    const a = i * (pw / radius + 0.035);
+    const m = new THREE.Mesh(geo, mats[i % mats.length]);
     const pivot = new THREE.Group();
-    pivot.rotation.y = a;
-    pivot.position.y = -i * 0.5 + 5;
+    // each strip covers pw / radius radians of the circle; step just past that so neighbours never overlap
+    pivot.rotation.y = i * (pw / radius + 0.035);
+    pivot.userData.base = SPAN / 2 - i * STEP_Y;
     m.position.z = radius;
     pivot.add(m);
     tower.add(pivot);
+    pivots.push(pivot);
   }
 
-  // The faller: cut-out with a dark echo behind it
+  // The faller: cut-out with a dark echo behind it, always in front of the spiral
   const fallerGroup = new THREE.Group();
   if (fallerTex) {
     const img = fallerTex.image;
     const wide = img.width > img.height;
     const h = wide ? 3.6 : 4.6, w = h * (img.width / img.height);
     const fg = new THREE.PlaneGeometry(w, h);
-    const front = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ map: fallerTex, transparent: true, alphaTest: 0.02, side: THREE.DoubleSide }));
-    const echo = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ map: fallerTex, color: 0xe0182d, transparent: true, opacity: 0.55, alphaTest: 0.02, side: THREE.DoubleSide }));
+    const front = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ map: fallerTex, transparent: true, alphaTest: 0.02, side: THREE.DoubleSide, depthTest: false, depthWrite: false }));
+    const echo = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ map: fallerTex, color: 0xe0182d, transparent: true, opacity: 0.55, alphaTest: 0.02, side: THREE.DoubleSide, depthTest: false, depthWrite: false }));
+    echo.renderOrder = 10; front.renderOrder = 11;
     echo.position.set(0.12, -0.1, -0.08);
     echo.scale.setScalar(1.04);
     fallerGroup.add(echo, front);
@@ -50,21 +62,26 @@ export function createVortex(canvas, textures, fallerTex, shared) {
   const state = adopt(shared, { progress: 0, current: 0 });
   function resize() {
     fitRenderer(renderer, camera, canvas);
-    const s = window.innerWidth < 900 ? 0.72 : 1;
-    tower.scale.setScalar(s);
+    tower.scale.setScalar(window.innerWidth < 900 ? 0.72 : 1);
     fallerGroup.scale.setScalar(window.innerWidth < 900 ? 0.62 : 0.9);
   }
   resize();
   window.addEventListener('resize', resize);
 
+  const wrap = (y) => ((((y + SPAN / 2) % SPAN) + SPAN) % SPAN) - SPAN / 2;
+  let last = 0;
   return {
     state,
     compile: () => compileAsync(renderer, scene, camera),
     render(time) {
-      state.current = lerp(state.current, state.progress, 0.08);
+      // ease toward the scroll at the same speed whatever the screen's refresh rate
+      const dt = last ? Math.min(0.1, Math.max(0, time - last)) : 0.016;
+      last = time;
+      state.current += (state.progress - state.current) * (1 - Math.exp(-dt * 6));
       const p = state.current;
       tower.rotation.y = p * Math.PI * 3.2 + time * 0.05;
-      tower.position.y = p * (count * 0.5 - 6);
+      const lift = p * LIFT;
+      for (const pv of pivots) pv.position.y = wrap(pv.userData.base + lift);
       fallerGroup.position.set(Math.sin(p * 9 + time * 0.6) * 0.5, Math.sin(time * 1.2) * 0.25 - 0.4, 2.2);
       fallerGroup.rotation.set(Math.sin(time * 0.7) * 0.12, Math.sin(p * 6) * 0.35, Math.sin(time * 0.9 + p * 4) * 0.22);
       renderer.render(scene, camera);

@@ -576,7 +576,8 @@ html.has-cursor input, html.has-cursor textarea, html.has-cursor select { cursor
 .quests span { display: block; margin-top: 6px; color: var(--soft); font-size: var(--fs-body); line-height: 1.45; }
 
 /* Full-screen scenes below the hero have fixed heights, so the browser can skip laying them out until they're near */
-.duality__sticky, .stats__sticky, .moves__sticky, .lvl__sticky, .vortex__sticky, .onair__sticky { content-visibility: auto; contain-intrinsic-size: auto 100vw auto 100vh; }
+/* (not the spiral or the podcast: their canvases flashed blank as their pins let go) */
+.duality__sticky, .stats__sticky, .moves__sticky, .lvl__sticky { content-visibility: auto; contain-intrinsic-size: auto 100vw auto 100vh; }
 /* the closed menu isn't laid out at all (its open timeline switches this on) */
 .menu { content-visibility: hidden; }
 
