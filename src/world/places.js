@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { rng, Bins, box, cyl, place, paint, gableRoof, gableEnd, roofTiles } from './kit.js';
 import { toon, triToon, glow, textTexture } from './toon.js';
 import { plaster, wood, stone } from './textures.js';
-import { LAYOUT } from './land.js';
+import { LAYOUT, placeAt } from './land.js';
 import { stats, moves, dojos, gallery } from '../data.js';
 
 // The rest of the journey, each section of the portfolio as a place in the village:
@@ -60,13 +60,15 @@ export function buildPlaces(scene, { mobile }) {
   const tex = new THREE.TextureLoader();
   // each place is built at 1:1 round its own origin, then placed and scaled up as one piece
   const sites = [];
+  const photos = []; // the grove's photographs, loading (the world waits for them before it shows)
   function site(key) {
-    const { at, scale: k } = LAYOUT[key];
+    const { at, scale: k, ry = 0 } = LAYOUT[key];
     const sg = new THREE.Group();
     sg.position.set(...at);
     sg.scale.setScalar(k);
+    sg.rotation.y = ry;
     g.add(sg);
-    const st = { g: sg, bins: new Bins(), lights: [], col: ([x, z, rr, h]) => colliders.push([at[0] + x * k, at[2] + z * k, rr * k, at[1] + h * k]) };
+    const st = { g: sg, bins: new Bins(), lights: [], col: ([x, z, rr, h]) => { const w = placeAt(key, x, h, z); colliders.push([w[0], w[2], rr * k, w[1]]); } };
     sites.push(st);
     return st;
   }
@@ -246,7 +248,7 @@ export function buildPlaces(scene, { mobile }) {
     rim.position.set(0, 6.2, -0.25);
     frame.add(rim);
     [-2.4, 2.4].forEach((o) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.5, 0.4), toon(0x3a2418)); p.position.set(o, 2.2, -0.25); frame.add(p); });
-    tex.load(ph.src.replace('gallery/', 'gallery/gl/'), (t) => { t.colorSpace = THREE.SRGBColorSpace; pic.material.map = t; pic.material.color.set(0xffffff); pic.material.needsUpdate = true; }, undefined, () => {});
+    photos.push(new Promise((res) => tex.load(ph.src.replace('gallery/', 'gallery/gl/'), (t) => { t.colorSpace = THREE.SRGBColorSpace; pic.material.map = t; pic.material.color.set(0xffffff); pic.material.needsUpdate = true; res(t); }, undefined, () => res(null))));
   });
 
   }
@@ -319,12 +321,12 @@ export function buildPlaces(scene, { mobile }) {
   // valley; they fade in when you roam and hide when you're standing at the place itself
   const A = LAYOUT.arena;
   const MARKS = [
-    ['中', 'About · HQ', 0, 112, 0], ['一閃', 'The monument', -64, 206, -330], ['二面', 'Two sides · Stats', ...at('shrine', 0, 48, 0)],
+    ['中', 'About · HQ', 0, 112, 0], ['一閃', 'The monument', -64, 282, -330], ['二面', 'Two sides · Stats', ...at('shrine', 0, 48, 0)],
     ['必殺技', 'Special moves', ...at('library', 0, 40, 0)], ['修行', 'Training arc', ...at('training', 0, 30, 0)],
     ['大会', 'HackNITR 7.0', A.x, 96, A.z], ['回想', 'Flashbacks', ...at('memorial', 0, 26, 0)], ['放送', 'On air', ...at('mast', 0, 70, 0)],
     ['つづく', 'Contact', ...at('summit', 0, 36, 0)],
   ];
-  function at(key, x, y, z) { const { at: c, scale: k } = LAYOUT[key]; return [c[0] + x * k, c[1] + y * k, c[2] + z * k]; }
+  function at(key, x, y, z) { return placeAt(key, x, y, z); }
   const signs = MARKS.map(([kj, en, x, y, z]) => {
     const t = textTexture((c, w, h) => {
       c.fillStyle = 'rgba(16,6,10,.86)'; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 26); c.fill();
@@ -343,6 +345,7 @@ export function buildPlaces(scene, { mobile }) {
   });
   const tmp = new THREE.Vector3();
   return {
+    ready: Promise.all(photos),
     group: g, colliders,
     // roaming: 0..1, how far free roam has faded in; cam: where the camera is
     update(t, cam, roaming = 0) {

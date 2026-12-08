@@ -51,7 +51,7 @@ export function buildForest(scene, { mobile, heightAt }) {
     const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
     if (Math.hypot(x - A.x, z - A.z) < 140) continue;
     if (z > LAYOUT.gateZ - 10 && Math.abs(x) < 40 && z < LAYOUT.gateZ + 200) continue; // the road out of the gate
-    if (z < LAYOUT.cliffZ + 60 && z > LAYOUT.cliffZ - 60 && Math.abs(x) < 280) continue; // the cliff
+    if (z < LAYOUT.cliffZ + 60 && z > LAYOUT.cliffZ - 60 && Math.abs(x) < 320) continue; // the cliff
     if (reserved(x, z)) continue;
     if (inside && (Math.abs(x) < 30 || Math.abs(Math.hypot(x, z) - 150) < 14 || Math.abs(z - LAYOUT.riverZ) < 18)) continue;
     const y = heightAt(x, z);

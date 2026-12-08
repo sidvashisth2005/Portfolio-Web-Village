@@ -775,3 +775,9 @@ kbd { font: inherit; padding: 1px 6px; border: 1px solid rgba(244, 242, 238, .35
   .w-pill--cv, #w-sound { display: none; }
   .w-head .w-pill--red { padding: 0 14px; font-size: 12px; letter-spacing: .1em; }
 }
+
+/* phones: the Part 2 promise wraps under the buttons instead of running off the screen */
+@media (max-width: 760px) {
+  .w-tease { flex-direction: column; align-items: flex-start; gap: 4px; font-size: 10.5px; letter-spacing: .08em; }
+  .w-tease i { display: none; }
+}
