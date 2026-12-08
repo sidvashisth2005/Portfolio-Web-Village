@@ -21,7 +21,9 @@ function board(w, h, draw, px = 512) {
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, fog: true, side: THREE.DoubleSide }));
 }
 const ink = (x, size, font = '"Dela Gothic One", sans-serif', weight = '') => { x.font = `${weight}${size}px ${font}`; x.textAlign = 'center'; x.textBaseline = 'middle'; };
-const display = '"Big Shoulders Display", sans-serif', mono = '"Azeret Mono", monospace';
+// the signs share the film's type: Anton for the big words, Archivo for lists, a spaced mono only for small labels
+const display = '"Anton", "Big Shoulders Display", sans-serif', mono = '"Azeret Mono", monospace', body = '"Archivo", sans-serif';
+const spaced = (x, em) => { x.letterSpacing = `${em}em`; };
 
 // a vermilion torii: two pillars, the tie beam (nuki) and the black-capped lintel (kasagi) with upturned ends
 function torii(bins, x, y, z, ry, s = 1) {
@@ -94,14 +96,16 @@ export function buildPlaces(scene, { mobile }) {
   const sideBoard = (label, kanji, title, items, dark) => board(12, 16, (x, w, h) => {
     x.fillStyle = dark ? '#1a1214' : '#f0e6d6'; x.fillRect(0, 0, w, h);
     x.strokeStyle = '#d23a22'; x.lineWidth = 16; x.strokeRect(14, 14, w - 28, h - 28);
-    x.fillStyle = '#d23a22'; ink(x, w * 0.07, mono, '500 '); x.fillText(label, w / 2, h * 0.09);
-    x.fillStyle = dark ? '#f4ead8' : '#1a1214'; ink(x, w * 0.36); x.fillText(kanji, w / 2, h * 0.27);
-    ink(x, w * 0.16, display, '900 '); x.fillText(title, w / 2, h * 0.48);
-    x.fillStyle = dark ? '#d9d6de' : '#3a2418'; ink(x, w * 0.064, mono, '500 ');
-    items.forEach((t, i) => x.fillText(t, w / 2, h * (0.61 + i * 0.075)));
+    x.fillStyle = '#d23a22'; ink(x, w * 0.05, mono, '600 '); spaced(x, 0.32); x.fillText(label, w / 2, h * 0.095); spaced(x, 0);
+    x.fillStyle = dark ? '#f4ead8' : '#1a1214'; ink(x, w * 0.34); x.fillText(kanji, w / 2, h * 0.265);
+    ink(x, w * 0.17, display); spaced(x, 0.02); x.fillText(title, w / 2, h * 0.47); spaced(x, 0);
+    x.fillStyle = '#d23a22'; x.fillRect(w * 0.38, h * 0.535, w * 0.24, h * 0.008);
+    x.fillStyle = dark ? '#eae4dc' : '#2a1a14'; ink(x, w * 0.066, body, '700 '); spaced(x, 0.06);
+    items.forEach((t, i) => x.fillText(t, w / 2, h * (0.62 + i * 0.077)));
+    spaced(x, 0);
   });
   const a = sideBoard('SIDE A', '略', 'STRATEGIST', ['MARKET RESEARCH', 'ROI', 'GO-TO-MARKET', 'THE PITCH'], false);
-  const b = sideBoard('SIDE B', '技', 'BUILDER', ['PYTHON · ADVERSARIAL ML', 'FLUTTER', 'ARCORE', 'IOT'], true);
+  const b = sideBoard('SIDE B', '技', 'BUILDER', ['PYTHON', 'ADVERSARIAL ML', 'FLUTTER APPS', 'ARCORE · IOT'], true);
   a.position.set(sx + 8, sy + 9.5, sz + 13); a.rotation.y = Math.PI / 2 + 0.55;
   b.position.set(sx + 8, sy + 9.5, sz - 13); b.rotation.y = Math.PI / 2 - 0.55;
   g.add(a, b);
@@ -121,7 +125,7 @@ export function buildPlaces(scene, { mobile }) {
       x.fillStyle = '#c99a62'; x.beginPath(); x.moveTo(0, h * 0.28); x.lineTo(w / 2, 0); x.lineTo(w, h * 0.28); x.lineTo(w, h); x.lineTo(0, h); x.closePath(); x.fill();
       x.strokeStyle = '#6b4630'; x.lineWidth = 10; x.stroke();
       x.fillStyle = 'rgba(184,35,44,.25)'; ink(x, w * 0.6); x.fillText(st.kanji, w * 0.5, h * 0.55);
-      x.fillStyle = '#1a1214'; ink(x, w * 0.3, display, '900 '); x.fillText(`${fmt(st.value)}${st.suffix}`, w / 2, h * 0.5);
+      x.fillStyle = '#1a1214'; ink(x, w * 0.3, display, ''); x.fillText(`${fmt(st.value)}${st.suffix}`, w / 2, h * 0.5);
       x.fillStyle = '#b8232c'; ink(x, w * 0.075, mono, '500 '); x.fillText(st.type.toUpperCase(), w / 2, h * 0.78);
       x.fillStyle = '#3a2418'; x.fillText(st.rarity, w / 2, h * 0.9);
     }, 256);
@@ -163,10 +167,10 @@ export function buildPlaces(scene, { mobile }) {
       x.fillStyle = '#efe4cf'; x.fillRect(0, 0, w, h);
       x.fillStyle = '#7a1d24'; x.fillRect(0, 0, w, h * 0.05); x.fillRect(0, h * 0.95, w, h * 0.05);
       x.fillStyle = '#b8232c'; ink(x, w * 0.56); x.fillText(mv.kanji, w / 2, h * 0.3);
-      x.fillStyle = '#1a1214'; ink(x, w * 0.15, display, '900 ');
+      x.fillStyle = '#1a1214'; ink(x, w * 0.15, display, '');
       const words = mv.label.toUpperCase().split(' ');
       words.forEach((wd, k) => x.fillText(wd, w / 2, h * (0.58 + k * 0.1)));
-      x.fillStyle = '#b8232c'; ink(x, w * 0.2, display, '900 '); x.fillText(mv.big, w / 2, h * 0.8);
+      x.fillStyle = '#b8232c'; ink(x, w * 0.2, display, ''); x.fillText(mv.big, w / 2, h * 0.8);
       x.fillStyle = '#5a3b2a'; ink(x, w * 0.055, mono, '500 '); x.fillText(mv.technique.toUpperCase(), w / 2, h * 0.89);
     }, 384);
     s.position.set(-15 + i * 10, 9.6, -10.6);
@@ -203,10 +207,10 @@ export function buildPlaces(scene, { mobile }) {
       x.fillStyle = '#8f877e'; x.fillRect(0, 0, w, h);
       x.fillStyle = 'rgba(0,0,0,.12)'; for (let k = 0; k < 40; k++) x.fillRect(r() * w, r() * h, 2 + r() * 8, 2);
       x.fillStyle = '#d23a22'; ink(x, w * 0.34); x.fillText(NUM[i], w / 2, h * 0.17);
-      x.fillStyle = '#1a1214'; ink(x, w * 0.15, display, '900 ');
+      x.fillStyle = '#1a1214'; ink(x, w * 0.15, display, '');
       (d.short || d.company).toUpperCase().split(' ').forEach((wd, k) => x.fillText(wd, w / 2, h * (0.38 + k * 0.1)));
       x.fillStyle = '#3a2418'; ink(x, w * 0.06, mono, '500 '); x.fillText(d.period.toUpperCase(), w / 2, h * 0.62);
-      x.fillStyle = '#b8232c'; ink(x, w * 0.24, display, '900 '); x.fillText(d.metric, w / 2, h * 0.8);
+      x.fillStyle = '#b8232c'; ink(x, w * 0.24, display, ''); x.fillText(d.metric, w / 2, h * 0.8);
     }, 256);
     st.position.set(px, 5.5, pz);
     st.rotation.y = Math.atan2(tx - px, tz + 10 - pz); // face the posts (turned by hand: lookAt is world-space)
@@ -272,7 +276,7 @@ export function buildPlaces(scene, { mobile }) {
   bins.addAll(HU, hut);
   const onair = board(5, 1.6, (x, w, h) => {
     x.fillStyle = '#1a0a0e'; x.fillRect(0, 0, w, h);
-    x.fillStyle = '#ff3347'; x.shadowColor = '#ff3347'; x.shadowBlur = 24; ink(x, h * 0.55, display, '900 '); x.fillText('ON AIR', w / 2, h * 0.54);
+    x.fillStyle = '#ff3347'; x.shadowColor = '#ff3347'; x.shadowBlur = 24; ink(x, h * 0.55, display, ''); x.fillText('ON AIR', w / 2, h * 0.54);
   }, 512);
   onair.position.set(MX - 13.5, top + 4.8, cz + 5.62);
   g.add(onair);

@@ -3,7 +3,7 @@
 // things from the arc (every word from src/data.js, nothing invented), each one opening its story. Beside it, his
 // character sheet, his shadow clone to talk to (api/clone, or the scripted answers when the AI is off) and what he
 // pushed to GitHub lately (api/github).
-import { profile, moves, dojos, awards, episodes, statNames } from '../data.js';
+import { profile, moves, dojos, awards, episodes } from '../data.js';
 import { scriptedReply } from '../clone-script.js';
 import { KINDS } from '../registry.js';
 
@@ -11,22 +11,29 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const LEDE = 'Business strategist and builder. I turn raw market signal into products and pitches across AgriTech, AR and AI.';
 const [lms, ary, tgo, sup] = moves;
 const [research, lead] = dojos;
-const move = (m, kind) => ({ id: m.id, kind, title: m.title, label: `${m.category}${m.award ? ` · ${m.award}` : ''}`, big: m.big, bigLabel: m.bigLabel, text: m.bullets.join('\n\n'), tags: m.tags, url: m.github });
+const move = (m, kind, tag) => ({ id: m.id, kind, tag, title: m.title, label: `${m.category}${m.award ? ` · ${m.award}` : ''}`, big: m.big, bigLabel: m.bigLabel, text: m.bullets.join('\n\n'), tags: m.tags, url: m.github });
 // the shelves, in the order they fill (room.js): the alcove first, so the trophy and the signature build are what
 // you see as you come in
 export const THINGS = [
-  { id: 'hacknitr', kind: 'cup', title: awards[0].title, label: awards[0].scope, big: '#1', bigLabel: 'of 6,200+ participants from 20+ countries', text: awards[0].desc },
-  move(lms, 'blade'),
-  { id: 'stda', kind: 'scroll', title: 'STDA · an adversarial defense', label: `${research.role} · ${research.name} · ${research.period}`, big: research.metric, bigLabel: research.metricLabel, text: research.brief.join('\n\n'), tags: ['Python', 'scikit-learn', 'XGBoost', 'Adversarial ML'] },
-  { id: 'paper', kind: 'book', title: awards[4].title, label: awards[4].scope, text: awards[4].desc },
-  move(ary, 'blade'),
-  move(tgo, 'blade'),
-  { id: 'hacksagon', kind: 'cup', title: awards[1].title, label: awards[1].scope, text: awards[1].desc },
-  move(sup, 'box'),
-  { id: 'onair', kind: 'lantern', title: 'On Air · the podcast', label: 'Podcast', text: episodes.map((e) => `${e.ep} · ${e.title}`).join('\n') },
-  { id: 'resume', kind: 'letter', title: 'My résumé', label: 'PDF', text: 'Education, four internships, the projects and the awards, in one file.', url: 'resume.pdf' },
-  { id: 'trustique', kind: 'plant', title: 'Team Lead at Trustique', label: `${lead.role} · ${lead.period}`, big: lead.metric, bigLabel: lead.metricLabel, text: lead.brief.join('\n\n') },
-  { id: 'github', kind: 'tag', title: 'GitHub', label: 'Code', text: 'Where the builds live.', url: profile.github },
+  { id: 'hacknitr', tag: 'Rank 1 · HackNITR trophy', kind: 'cup', title: awards[0].title, label: awards[0].scope, big: '#1', bigLabel: 'of 6,200+ participants from 20+ countries', text: awards[0].desc },
+  move(lms, 'blade', 'LiveStock · winning build'),
+  { id: 'stda', tag: 'STDA · my research', kind: 'scroll', title: 'STDA · an adversarial defense', label: `${research.role} · ${research.name} · ${research.period}`, big: research.metric, bigLabel: research.metricLabel, text: research.brief.join('\n\n'), tags: ['Python', 'scikit-learn', 'XGBoost', 'Adversarial ML'] },
+  { id: 'paper', tag: 'Published paper', kind: 'book', title: awards[4].title, label: awards[4].scope, text: awards[4].desc },
+  move(ary, 'blade', 'ARound You · AR app'),
+  move(tgo, 'blade', 'TravelGo · AI travel'),
+  { id: 'hacksagon', tag: 'HACKSAGON runner-up', kind: 'cup', title: awards[1].title, label: awards[1].scope, text: awards[1].desc },
+  move(sup, 'box', 'Superstore · consulting'),
+  { id: 'onair', tag: 'My podcast', kind: 'lantern', title: 'On Air · the podcast', label: 'Podcast', text: episodes.map((e) => `${e.ep} · ${e.title}`).join('\n') },
+  { id: 'resume', tag: 'My résumé · take it', kind: 'letter', title: 'My résumé', label: 'PDF', text: 'Education, four internships, the projects and the awards, in one file.', url: 'resume.pdf' },
+  { id: 'trustique', tag: 'Team Lead · Trustique', kind: 'plant', title: 'Team Lead at Trustique', label: `${lead.role} · ${lead.period}`, big: lead.metric, bigLabel: lead.metricLabel, text: lead.brief.join('\n\n') },
+  { id: 'github', tag: 'My GitHub', kind: 'tag', title: 'GitHub', label: 'Code', text: 'Where the builds live.', url: profile.github },
+];
+// what he is good at, each with the number that proves it (all from src/data.js)
+const PROOF = [
+  ['Strategy', sup.big, `${sup.bigLabel} (Superstore)`],
+  ['Building', 'Rank 1', `of 6,200+ at HackNITR 7.0, ${lms.big} ${lms.bigLabel.split(':')[0]}`],
+  ['Research', research.metric, `${research.metricLabel}, STDA at IIITDM`],
+  ['Leading', lead.metric, `${lead.metricLabel} as Team Lead at Trustique`],
 ];
 export const STUDY = { name: profile.name, crest: '閃', color: 1, motto: LEDE, founder: true };
 
@@ -57,9 +64,9 @@ const html = `
       <div><dt>Signature</dt><dd>Rank 1 of 6,200+ at HackNITR 7.0, sole presenter</dd></div>
       <div><dt>Quest</dt><dd>Open to BD, business analyst, growth and product roles from Q4 2026. Happy to relocate or work remote.</dd></div>
     </dl>
-    <div class="wme__abil" aria-label="Abilities, self-assessed after the latest stage">
-      ${statNames.map((s) => `<div><span>${s.short}</span><i style="--v:${research.stats[s.key]}%"></i><b>${research.stats[s.key]}</b></div>`).join('')}
-      <p class="muted">Self-assessed, after ${esc(research.name)}</p>
+    <div class="wme__proof" aria-label="What I am good at, and the proof">
+      <p class="label">Strengths, with receipts</p>
+      ${PROOF.map(([k, b, l]) => `<div><span>${k}</span><p><b>${esc(b)}</b> ${esc(l)}</p></div>`).join('')}
     </div>
     <div class="w-ctas wme__ctas">
       <button class="w-pill w-pill--red" type="button" data-me-hire>Hire me ↗</button>
@@ -221,6 +228,7 @@ export function initFounder({ hooks, scroll }) {
       tp.hidden = false;
     },
     itemPick(id) { open(id); },
+    hostPick() { tab('ask'); document.getElementById('w-me-q')?.focus({ preventScroll: true }); },
   };
   return ui;
 }

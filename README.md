@@ -78,6 +78,13 @@ The world is built to explain itself, so a visitor never has to guess what to do
   back / play / next beside it.
 - **The index** (目次): the portfolio at a glance (who, Hire me, résumé, the full 2D site) and every chapter,
   project, internship and award as a button. Long jumps cut through black instead of racing along the rail.
+- **Part 1 of 2.** The opening shot says so: *a surprise waits at the end of the path* (a 🎁 also sits at the far
+  end of the chapter map; tap it to go there). The last panel opens it: a big **Enter Part 2** card, the full 2D
+  portfolio, said to be the same portfolio continued, not a new site. Keep scrolling (or swiping, or pressing ↓) past
+  the end and a ring fills and walks you in. The 2D site greets anyone arriving that way (`?from=world`).
+- **Hire me, from anywhere.** Every *Hire me* in the world fast-forwards to the end of the path (the village streams
+  past in four or five seconds, no stops, captions or title cards, with a *Skip*) and the contact form opens there.
+  Inside a room, or already at the end, it just opens.
 - **Keys:** ↓ / space next, ↑ back, Home / End, `P` play, `I` index, `R` free roam, `M` sound.
 - **Sound** (`src/world/ambience.js`): wind, birds, crickets, a temple bell and the stadium crowd, synthesized with
   Web Audio and mixed by where the camera is. Off until asked for, then remembered.
@@ -90,8 +97,11 @@ The headquarters is Siddhant's own house. Tap it at its shots (or in Free roam),
 header, or **Step inside my study** on the About panel, and you're in his room: his ink portrait on the alcove
 scroll and his real things on the shelves (the HackNITR and HACKSAGON trophies, the four projects, the IIITDM
 research, the paper, the Trustique team-lead story, the podcast, the résumé, GitHub). Every thing opens its story,
-taken from `src/data.js` (`src/world/founder.js`). Beside the room: a character sheet (class, guild, origin, what
-he's looking for, self-assessed ability bars), **Ask me** (the shadow clone, `api/clone`, with the same scripted
+taken from `src/data.js` (`src/world/founder.js`). He is in the room: a photo cut-out of him sits across the low
+table, his résumé on it between you, and says hello (*tap me to ask anything* opens the clone). Every thing in the
+room wears a small name tag that is also a button (`main.js`, placed over the 3D scene every frame), so nothing has
+to be guessed. Beside the room: a character sheet (class, guild, origin, what he's looking for, and strengths with
+receipts: each one backed by its number), **Ask me** (the shadow clone, `api/clone`, with the same scripted
 answers as the full site when the AI is off; they live in `src/clone-script.js`) and **On my desk now** (the latest
 GitHub pushes, `api/github`).
 
@@ -194,9 +204,9 @@ Use a role instead of a new pixel size. Nothing goes below 13 px on desktop or 1
 | Two sides | STRATEGIST wraps a cylinder, BUILDER folds into a ridge; scroll flips between them |
 | Battle stats | Trading cards that flip as they scroll past, with a running border light and a secret seventh card |
 | Special moves | Pinned 3D showcase of four projects; RGB-split glitch on movement; letter-roll pills |
-| Training arc | Pinned level-up screen: each internship is a stage that slices in, LV ticks up, a stat sheet grows, LEVEL UP / CLASS CHANGE bursts; then the trophy room and side quests |
-| Flashbacks | Pinned spiral tower of 24 real photos with a free-falling cut-out |
-| On air | Corner cut-outs slide in; the player card expands; waveform reacts to the audio |
+| Experience | Pinned: each internship is a stage, one card at a time (the old one leaves before the new one comes in), the stage number, the skills it used and a track of all four; then the trophy room and side quests |
+| Flashbacks | Pinned spiral tower of 24 real photos with a free-falling cut-out; the spiral gathers only once the section before has gone, and scatters before the next one rises |
+| On air | Corner cut-outs slide in; the player card expands; waveform reacts to the audio; on the way out the stage dims and settles back under the closing card |
 | Footer | Notched card, strip-reveal tagline, letter-roll links, live IST clock, power level and hold-to-charge ki |
 
 Extras: fullscreen menu with circular transitions, magnetic buttons, an SV-seal cursor that draws into 一 over links, `J` for judge mode (live FPS),

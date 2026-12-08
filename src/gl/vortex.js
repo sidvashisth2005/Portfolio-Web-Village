@@ -59,7 +59,10 @@ export function createVortex(canvas, textures, fallerTex, shared) {
   }
   scene.add(fallerGroup);
 
-  const state = adopt(shared, { progress: 0, current: 0 });
+  // vis: 0..1, how present the spiral is. It gathers in as the section arrives and scatters before it leaves, so the
+  // photos never slide in or out with the page's edge cutting through them.
+  const state = adopt(shared, { progress: 0, current: 0, vis: 1 });
+  state.v = state.vis;
   function resize() {
     fitRenderer(renderer, camera, canvas);
     tower.scale.setScalar(window.innerWidth < 900 ? 0.72 : 1);
@@ -79,11 +82,19 @@ export function createVortex(canvas, textures, fallerTex, shared) {
       last = time;
       state.current += (state.progress - state.current) * (1 - Math.exp(-dt * 6));
       const p = state.current;
-      tower.rotation.y = p * Math.PI * 3.2 + time * 0.05;
+      state.v += (state.vis - state.v) * (1 - Math.exp(-dt * 8));
+      const v = state.v, e = v * v * (3 - 2 * v);
+      canvas.style.opacity = Math.min(1, v * 1.6).toFixed(3);
+      if (v < 0.002) { renderer.clear(); return; }
+      tower.rotation.y = p * Math.PI * 3.2 + time * 0.05 - (1 - e) * 2.4;
       const lift = p * LIFT;
       for (const pv of pivots) pv.position.y = wrap(pv.userData.base + lift);
       fallerGroup.position.set(Math.sin(p * 9 + time * 0.6) * 0.5, Math.sin(time * 1.2) * 0.25 - 0.4, 2.2);
       fallerGroup.rotation.set(Math.sin(time * 0.7) * 0.12, Math.sin(p * 6) * 0.35, Math.sin(time * 0.9 + p * 4) * 0.22);
+      const k = (window.innerWidth < 900 ? 0.72 : 1) * (0.55 + 0.45 * e);
+      tower.scale.setScalar(k);
+      tower.position.y = -(1 - e) * 3;
+      fallerGroup.scale.setScalar((window.innerWidth < 900 ? 0.62 : 0.9) * e);
       renderer.render(scene, camera);
     },
   };

@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { gallery, moves, dojos, statNames } from './data.js';
+import { gallery, moves } from './data.js';
 import { contentHTML, moveInfoHTML, NUMERALS } from './content.js';
 import { hasWebGL, isMobile } from './env.js';
 import { rollify, stripReveal, magnetic } from './ui/textfx.js';
@@ -456,16 +456,31 @@ async function setupScroll({ scrollTo }) {
   // VORTEX: pinned spiral, header lifts away, counter climbs
   const counter = $('#vortex-count');
   if (!reduce) {
+    let vIn = 0, vOut = 0;
+    const vFoot = $$('.vortex__counter, .vortex__note');
     ScrollTrigger.create({
       trigger: '#flashbacks', pinSpacer: '#sp-flashbacks', start: 'top top', end: () => `+=${mobile ? 1800 : 3200}`, pin: true, anticipatePin: 1, scrub: true, invalidateOnRefresh: true,
       onUpdate: (self) => {
         S.vortex.progress = self.progress;
         counter.textContent = Math.round(self.progress * 6199).toLocaleString('en-IN');
         const head = $('#vortex-head');
-        head.style.opacity = Math.max(1 - self.progress * 2.8, 0);
+        head.style.opacity = Math.max(1 - self.progress * 5, 0);
         head.style.transform = `translateX(-50%) translateY(${-self.progress * 130}px)`;
+        // the last stretch of the pin scatters the spiral, so the podcast rises onto an empty stage
+        vOut = gsap.utils.clamp(0, 1, (self.progress - 0.84) / 0.14);
+        S.vortex.vis = vIn * (1 - vOut);
+        for (const el of vFoot) el.style.opacity = 1 - vOut;
       },
     });
+    // ...and the spiral only gathers once the section before has gone: it builds while the section rises into place
+    S.vortex.vis = 0;
+    ScrollTrigger.create({
+      trigger: '#sp-flashbacks', start: 'top 55%', end: 'top top', invalidateOnRefresh: true,
+      onUpdate: (self) => { vIn = self.progress; S.vortex.vis = vIn * (1 - vOut); },
+      onLeave: () => { vIn = 1; S.vortex.vis = 1 - vOut; },
+      onLeaveBack: () => { vIn = 0; S.vortex.vis = 0; },
+    });
+    gsap.fromTo('#vortex-head > *', { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, ease: 'none', immediateRender: false, scrollTrigger: { trigger: '#sp-flashbacks', start: 'top 35%', end: 'top top', scrub: 0.4 } });
   } else if (webgl) S.vortex.progress = 0.3;
 
   await yieldNow();
@@ -478,6 +493,9 @@ async function setupScroll({ scrollTo }) {
       .fromTo('.onair__title', { y: 50, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.4 }, 0)
       .fromTo('#player', { scale: 0.86, y: 60, autoAlpha: 0 }, { scale: 1, y: 0, autoAlpha: 1, duration: 0.6, ease: 'power2.out' }, 0.25);
     ScrollTrigger.create({ trigger: '#onair', pinSpacer: '#sp-onair', start: 'top top', end: () => `+=${mobile ? 500 : 800}`, pin: true, anticipatePin: 1, invalidateOnRefresh: true });
+    // on the way out the stage dims and settles back while the closing card rises over it, instead of being shoved off
+    gsap.fromTo('#onair .onair__sticky', { autoAlpha: 1, scale: 1, y: 0 }, { autoAlpha: 0.15, scale: 0.94, y: 60, ease: 'none', immediateRender: false,
+      scrollTrigger: { trigger: '#sp-onair', start: 'bottom bottom', end: 'bottom 25%', scrub: 0.5, invalidateOnRefresh: true } });
   }
 
   await yieldNow();
@@ -503,59 +521,34 @@ async function setupScroll({ scrollTo }) {
   else window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
 }
 
-/* ---------------- Level-up screen ---------------- */
-// Pinned. Each internship is a stage: the card slices in on a diagonal, LV ticks up, the stat bars grow
-// and float their gains, and a LEVEL UP (or CLASS CHANGE) burst hits once per stage.
+/* ---------------- Experience ---------------- */
+// Pinned. Each internship is a stage: one card at a time, the old one fully out before the new one comes in (never
+// two on screen at once), the stage number and the skills it used beside it, and a track of all four below.
 function setupLevel(scrollTo) {
-  const cards = $$('.lvl__card'), trackBtns = $$('#lvl-track button'), rows = $$('#lvl-stats li');
+  const cards = $$('.lvl__card'), trackBtns = $$('#lvl-track button'), sets = $$('.lvl__skills');
   const numerals = [...$('#lvl-stage').dataset.numerals];
   const n = cards.length;
-  const stages = [...dojos].reverse();
-  const num = $('#lvl-num'), kanji = $('#lvl-kanji'), burst = $('#lvl-burst'), burstTxt = $('#lvl-burst-txt'), burstSub = $('#lvl-burst-sub');
-  const shown = Object.fromEntries(statNames.map((s) => [s.key, 0]));
+  const num = $('#lvl-num'), kanji = $('#lvl-kanji');
   let cur = -1;
-
-  const paintStats = (i, animate) => {
-    const target = stages[i].stats, prev = i > 0 ? stages[i - 1].stats : null;
-    rows.forEach((row) => {
-      const k = row.dataset.k, bar = row.querySelector('i'), val = row.querySelector('.lvl__sv'), gain = row.querySelector('.lvl__gain');
-      const o = { v: shown[k] };
-      gsap.to(o, { v: target[k], duration: animate ? 1 : 0, ease: 'expo.out', overwrite: 'auto', onUpdate: () => { shown[k] = o.v; val.textContent = Math.round(o.v); bar.style.transform = `scaleX(${o.v / 100})`; } });
-      const d = target[k] - (prev ? prev[k] : 0);
-      row.classList.toggle('is-up', !!prev && d > 0);
-      if (animate && prev && d > 0) {
-        gain.textContent = `+${d}`;
-        gsap.fromTo(gain, { y: 8, autoAlpha: 0 }, { y: -10, autoAlpha: 1, duration: 0.5, ease: 'back.out(2)', onComplete: () => gsap.to(gain, { autoAlpha: 0, y: -18, duration: 0.5, delay: 0.9 }) });
-      }
-    });
-  };
 
   const go = (i, animate = true) => {
     if (i === cur) return;
-    const dir = i > cur ? 1 : -1, from = cards[cur];
+    const dir = i > cur ? 1 : -1, from = cur;
     cur = i;
     num.textContent = String(i + 1).padStart(2, '0');
     kanji.textContent = numerals[i];
     trackBtns.forEach((b, j) => { if (j === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); b.classList.toggle('is-done', j < i); });
     $('#lvl').style.setProperty('--stage', i / Math.max(1, n - 1));
     cards.forEach((c, j) => { c.classList.toggle('is-on', j === i); c.setAttribute('aria-hidden', j !== i); });
-    paintStats(i, animate);
-    if (!animate || reduce) { cards.forEach((c, j) => gsap.set(c, { autoAlpha: j === i ? 1 : 0, clipPath: 'none', x: 0 })); return; }
-    // the new stage is cut in along a diagonal, the old one slides out the other way
-    if (from) gsap.to(from, { autoAlpha: 0, x: -60 * dir, duration: 0.45, ease: 'power2.in', overwrite: 'auto' });
-    gsap.fromTo(cards[i],
-      { autoAlpha: 1, x: 60 * dir, clipPath: dir > 0 ? 'polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)' : 'polygon(100% 0%, 100% 0%, 100% 100%, 100% 100%)' },
-      { x: 0, clipPath: 'polygon(0% 0%, 115% 0%, 100% 100%, -15% 100%)', duration: 0.8, delay: 0.15, ease: 'expo.out', overwrite: 'auto', onComplete: () => gsap.set(cards[i], { clipPath: 'none' }) });
-    gsap.fromTo([num.parentElement, kanji], { yPercent: 30 * dir, autoAlpha: 0 }, { yPercent: 0, autoAlpha: 1, duration: 0.7, ease: 'expo.out', overwrite: 'auto' });
-    if (dir > 0 && i > 0) {
-      const cc = stages[i].classChange;
-      burstTxt.textContent = cc ? 'Class change!' : 'Level up!';
-      burstSub.textContent = cc || `LV. ${String(i + 1).padStart(2, '0')} · ${stages[i].short || stages[i].company}`;
-      gsap.timeline({ overwrite: 'auto' })
-        .fromTo(burst, { autoAlpha: 0, scale: 1.6, skewX: -14 }, { autoAlpha: 1, scale: 1, skewX: -8, duration: 0.45, ease: 'back.out(2)' })
-        .fromTo('.lvl__rays', { autoAlpha: 0, scale: 0.6 }, { autoAlpha: 1, scale: 1, duration: 0.5, ease: 'expo.out' }, 0)
-        .to([burst, '.lvl__rays'], { autoAlpha: 0, scale: 1.08, duration: 0.5, ease: 'power2.in' }, 1.1);
-    }
+    sets.forEach((u, j) => u.classList.toggle('is-on', j === i));
+    gsap.killTweensOf([...cards, num.parentElement, kanji]);
+    if (!animate || reduce) { cards.forEach((c, j) => gsap.set(c, { autoAlpha: j === i ? 1 : 0, x: 0 })); return; }
+    // every other card is already gone; the one leaving slides out quickly, then the new one settles in
+    cards.forEach((c, j) => { if (j !== i && j !== from) gsap.set(c, { autoAlpha: 0 }); });
+    const out = from >= 0 ? 0.28 : 0;
+    if (from >= 0) gsap.to(cards[from], { autoAlpha: 0, x: -40 * dir, duration: out, ease: 'power2.in' });
+    gsap.fromTo(cards[i], { autoAlpha: 0, x: 40 * dir }, { autoAlpha: 1, x: 0, duration: 0.6, delay: out, ease: 'expo.out' });
+    gsap.fromTo([num.parentElement, kanji], { yPercent: 20 * dir, autoAlpha: 0 }, { yPercent: 0, autoAlpha: 1, duration: 0.6, delay: out * 0.5, ease: 'expo.out' });
   };
   go(0, false);
 
@@ -695,7 +688,13 @@ function setupMisc() {
   };
 
   // Toast helper
-  const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.classList.add('is-on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('is-on'), 3200); };
+  const toast = (msg, ms = 3200) => { const t = $('#toast'); t.textContent = msg; t.classList.add('is-on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('is-on'), ms); };
+  // arriving from the end of the 3D village: this site is the surprise it promised at the start
+  if (new URLSearchParams(location.search).get('from') === 'world') {
+    setTimeout(() => toast('🎁 Surprise unlocked: the full story, in every detail. Scroll on.', 6000), 1200);
+    const q = location.search.replace(/[?&]from=world/, '').replace(/^&/, '?');
+    history.replaceState(history.state, '', location.pathname + q + location.hash);
+  }
 
   // Konami code: standing ovation
   const code = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];

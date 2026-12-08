@@ -43,7 +43,8 @@ const html = `
     </div>
   </div>`;
 
-export function initScroll({ lenis } = {}) {
+// onHire: what a "Hire me" click does first (the world flies to the end of the path, then calls open)
+export function initScroll({ lenis, onHire } = {}) {
   document.body.insertAdjacentHTML('beforeend', html);
   const el = document.getElementById('w-scroll'), form = document.getElementById('w-scroll-form');
   const status = document.getElementById('w-scroll-status'), send = document.getElementById('w-scroll-send'), done = document.getElementById('w-scroll-done');
@@ -84,7 +85,7 @@ export function initScroll({ lenis } = {}) {
     setTimeout(() => { el.hidden = true; lenis?.start(); opener?.focus?.({ preventScroll: true }); }, 320);
   }
   el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', close));
-  document.querySelectorAll('[data-scroll-open]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); open(); }));
+  document.querySelectorAll('[data-scroll-open]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); if (onHire) onHire(open); else open(); }));
 
   // when the site can't send (its mail service is off or down), nothing opens by itself: the visitor gets the
   // message ready in an email, one click away

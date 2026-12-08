@@ -120,16 +120,22 @@ export function panelsHTML() {
       <audio id="w-audio" src="media/podcast-ep01.mp3" preload="none"></audio>
     </section>
 
-    <section class="w-panel w-panel--end w-card" data-key="contact" aria-label="Contact">
-      <p class="label label--red">つづく · To be continued</p>
+    <section class="w-panel w-panel--end w-card" data-key="contact" aria-label="Contact, and part 2">
+      <p class="label label--red">つづく · Part 1 of 2 complete</p>
       <h2 class="w-h2">The next arc starts with you.</h2>
-      <p class="w-lede">Graduating 2027. Open to BD, business analyst, growth and product roles from Q4 2026. Based in Guna, happy to relocate or work remote.</p>
+      <p class="w-lede">Graduating 2027. Open to BD, business analyst, growth and product roles from Q4 2026. Happy to relocate or work remote.</p>
       <div class="w-ctas">
         <a class="w-pill w-pill--red w-pill--lg" href="mailto:${profile.email}" data-scroll-open>Hire me ↗</a>
         <a class="w-pill w-pill--lg" href="resume.pdf" download>Résumé ↓</a>
-        <a class="w-pill w-pill--lg w-pill--wide" href="./?site=2d">Open the full site ↗</a>
       </div>
-      <p class="label w-links"><a href="mailto:${profile.email}">${profile.email}</a><br><a class="w-nowrap" href="tel:+918871592579">${profile.phone}</a></p>
+      <!-- the surprise promised on the first screen: the same portfolio, part 2, one click (or keep scrolling) away -->
+      <a class="w-part2" href="./?site=2d&amp;from=world">
+        <span class="w-part2__k"><i aria-hidden="true">🎁</i> Your surprise · Part 2</span>
+        <b>Continue to the full portfolio</b>
+        <em>Same portfolio, now in 2D: every project and internship in detail, the podcast, 24 real photos and my AI clone.</em>
+        <span class="w-part2__go">Enter Part 2 <span aria-hidden="true">→</span></span>
+      </a>
+      <p class="w-part2__hint label muted"><span class="w-ptr">or keep scrolling</span><span class="w-tch">or keep swiping</span> to walk straight in</p>
       <div class="w-social">
         <a class="w-soc w-soc--in" href="${profile.linkedin}" target="_blank" rel="noopener"><span class="w-soc__ic" aria-hidden="true">${ICON.linkedin}</span>LinkedIn<span aria-hidden="true">↗</span></a>
         <a class="w-soc w-soc--gh" href="${profile.github}" target="_blank" rel="noopener"><span class="w-soc__ic" aria-hidden="true">${ICON.github}</span>GitHub<span aria-hidden="true">↗</span></a>

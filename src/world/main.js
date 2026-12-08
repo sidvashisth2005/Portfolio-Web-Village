@@ -13,7 +13,7 @@ import { buildArena, ARENA } from './arena.js';
 import { createPost } from './post.js';
 import { buildPlaces } from './places.js';
 import { buildQuarter } from './quarter.js';
-import { createRoom } from './room.js';
+import { createRoom, HOST } from './room.js';
 import { initResidents } from './residents.js';
 import { initFounder } from './founder.js';
 import { buildLife } from './life.js';
@@ -343,6 +343,7 @@ window.addEventListener('scroll', () => { if (!lenis) progress = readProgress();
 // ride the rail to a named stop ('end' is the last): the hero's "Enter the arc" goes to the end of the journey,
 // a tap on the gate's doors starts it
 let navTo = -1; // the stop the camera is gliding to, while it glides
+let ffOn = false; // "Hire me" is fast-forwarding to the end (below)
 const scrollMax = () => document.documentElement.scrollHeight - window.innerHeight;
 function goTo(name, duration = 2.6) {
   const i = typeof name === 'number' ? name : name === 'end' ? N : stop(name);
@@ -357,7 +358,7 @@ function goTo(name, duration = 2.6) {
 $('#w-content').insertAdjacentHTML('beforeend', panelsHTML());
 wirePanels();
 // "Hire me" opens the contact form (after the panels exist, so their buttons are wired too)
-const scrollDlg = initScroll({ lenis });
+const scrollDlg = initScroll({ lenis, onHire: (open) => hireMe(open) });
 // scroll length: about three-quarters of a screen per stop (the camera rests for part of it at every shot); the whole
 // journey used to be over forty screens long, and almost nobody reached the end of it
 $('#w-content').style.height = `${(N + 1) * (mobile ? 70 : 78)}vh`;
@@ -391,10 +392,15 @@ let fitT = 0;
 window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(fitPanels, 120); });
 document.fonts?.ready.then(fitPanels);
 fitPanels();
+let unwrapped = false;
 function updatePanels(p) {
   panels.forEach((x) => {
     const on = p >= x.r[0] && p < x.r[1];
-    if (on !== x.on) { x.on = on; x.el.classList.toggle('is-on', on); }
+    if (on !== x.on) {
+      x.on = on; x.el.classList.toggle('is-on', on);
+      // reaching the last panel opens the gift on the chapter bar, and it stays open
+      if (on && x.el.dataset.key === 'end' && !unwrapped) { unwrapped = true; document.body.classList.add('is-unwrapped'); }
+    }
   });
 }
 
@@ -661,6 +667,7 @@ const homeHooks = {
       room.setHouse(h.founder ? { ...h, portrait: await portraitImage() } : h, items);
       room.reset();
       inside = true;
+      setTags(items, !!h.founder);
       hideCard();
       document.body.classList.add('is-home');
       playTour(false); ambience.setPlace('indoors');
@@ -671,6 +678,7 @@ const homeHooks = {
       await fade(true);
       inside = false;
       room.hover(null);
+      setTags([], false);
       document.body.classList.remove('is-home');
       lastPlace = '';
       sized = ''; resize();
@@ -714,8 +722,13 @@ CHAPTERS.forEach(([key, kj, title], c) => {
   const a = stop(key), b = c + 1 < CHAPTERS.length ? stop(CHAPTERS[c + 1][0]) : N;
   map.insertAdjacentHTML('beforeend', `<button type="button" class="w-map__ch" style="flex:${b - a} 1 0" data-ch="${c}" aria-label="Chapter ${c + 1}: ${title}"><span><b lang="ja">${kj}</b>${title}</span></button>`);
 });
+// ...and at its far end, the surprise: wrapped until you get there
+map.insertAdjacentHTML('beforeend', '<button type="button" class="w-map__gift" data-gift aria-label="The surprise at the end of the path"><i aria-hidden="true">🎁</i><span>A surprise · at the end</span></button>');
 const marks = [...map.querySelectorAll('.w-map__ch')];
-map.addEventListener('click', (e) => { const b = e.target.closest('[data-ch]'); if (b) { playTour(false); fly(stop(CHAPTERS[+b.dataset.ch][0])); } });
+map.addEventListener('click', (e) => {
+  if (e.target.closest('[data-gift]')) { playTour(false); fly(N); return; }
+  const b = e.target.closest('[data-ch]'); if (b) { playTour(false); fly(stop(CHAPTERS[+b.dataset.ch][0])); }
+});
 function markChapter(ch) {
   marks.forEach((m, k) => { m.classList.toggle('is-on', k === ch); m.classList.toggle('is-past', k < ch); if (k === ch) m.setAttribute('aria-current', 'step'); else m.removeAttribute('aria-current'); });
   idxList?.querySelectorAll('.w-toc__ch').forEach((b, k) => b.classList.toggle('is-on', +b.dataset.c === ch));
@@ -808,6 +821,73 @@ idx.addEventListener('click', (e) => {
   if (e.target.closest('[data-me], [data-scroll-open]')) setIndex(false);
 });
 
+// ---------- "Hire me": no need to walk the whole path first ----------
+// From anywhere on the journey the camera fast-forwards to the end, the village streaming past in a few seconds
+// (no stops, no captions), and the contact form opens there. Inside a room, or already at the end, it just opens.
+const ffEl = document.createElement('div');
+ffEl.className = 'w-ff';
+ffEl.setAttribute('role', 'status');
+ffEl.innerHTML = '<span class="w-ff__ic" aria-hidden="true">⏩</span><span>Fast-forwarding to the end, where the form is</span><button type="button" class="w-ff__skip">Skip</button>';
+document.body.append(ffEl);
+let ffDone = null;
+function hireMe(open) {
+  if (inside || ffOn) { if (!ffOn) open(); return; }
+  if (roaming) setRoam(false);
+  playTour(false); unfresh();
+  if (here() >= N - 1 || !lenis) { if (here() >= N - 1) open(); else cutTo(N).then(() => setTimeout(open, 300)); return; }
+  const dist = N - progress * N;
+  const duration = Math.min(4.5, 1.4 + dist * 0.08); // four or five seconds for the whole village
+  ffOn = true; navTo = N;
+  hideCard();
+  document.body.classList.add('is-ff');
+  ffDone = () => {
+    if (!ffOn) return;
+    ffOn = false; navTo = -1; ffDone = null;
+    document.body.classList.remove('is-ff');
+    setTimeout(open, 450);
+  };
+  lenis.scrollTo(scrollMax(), { duration, force: true, easing: (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2), onComplete: () => ffDone?.() });
+}
+ffEl.querySelector('.w-ff__skip').addEventListener('click', () => {
+  if (!ffOn) return;
+  lenis.scrollTo(scrollMax(), { immediate: true, force: true });
+  progress = smooth = 1;
+  ffDone?.();
+});
+
+// ---------- part 2: at the end of the path, scrolling on walks you into the full site ----------
+// The last panel says so and has the button; a visitor who just keeps scrolling gets there too: a ring fills while
+// they push past the end, and lets go again if they stop.
+const portal = document.createElement('div');
+portal.className = 'w-portal';
+portal.setAttribute('aria-hidden', 'true');
+portal.innerHTML = '<i class="w-portal__ring"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" pathLength="1"/></svg><b>🎁</b></i><span><b>Entering Part 2</b><em>keep going…</em></span>';
+document.body.append(portal);
+let push = 0, pushAt = 0, leaving = false;
+const atEnd = () => !roaming && !inside && !ffOn && !idxOpen && progress >= 0.999 && smooth > 1 - 0.1 / N && !document.querySelector('.wdlg:not([hidden])');
+function nudge(d) {
+  if (leaving || !atEnd()) return;
+  push = Math.min(1, push + d); pushAt = performance.now();
+  portal.style.setProperty('--p', push.toFixed(3));
+  portal.classList.add('is-on');
+  if (push >= 1) {
+    leaving = true;
+    fade(true).then(() => { window.location.href = './?site=2d&from=world'; });
+  }
+}
+function pushDecay(dt) {
+  if (!push || leaving || performance.now() - pushAt < 650) return;
+  push = Math.max(0, push - dt * 0.9);
+  portal.style.setProperty('--p', push.toFixed(3));
+  if (!push) portal.classList.remove('is-on');
+}
+window.addEventListener('wheel', (e) => { if (e.deltaY > 0) nudge(Math.min(e.deltaY, 120) / 560); }, { passive: true });
+let touchY = null;
+window.addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY; }, { passive: true });
+window.addEventListener('touchmove', (e) => { if (touchY == null) return; const dy = touchY - e.touches[0].clientY; touchY = e.touches[0].clientY; if (dy > 0) nudge(dy / 420); }, { passive: true });
+// coming back from part 2 with the browser's back button: the page is as it was, not mid-fade
+window.addEventListener('pageshow', (e) => { if (e.persisted) { leaving = false; push = 0; portal.classList.remove('is-on'); fade(false); } });
+
 // the keys: ↓ / space / page down next, ↑ / page up back, Home / End, P play, I index, R free roam, M sound
 window.addEventListener('keydown', (e) => {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -822,7 +902,7 @@ window.addEventListener('keydown', (e) => {
   if (roaming) return;
   const onBtn = t.closest?.('button, a');
   if (k === 'p') { playTour(); return; }
-  if (['arrowdown', 'pagedown'].includes(k) || (k === ' ' && !e.shiftKey && !onBtn)) { e.preventDefault(); playTour(false); step(1); }
+  if (['arrowdown', 'pagedown'].includes(k) || (k === ' ' && !e.shiftKey && !onBtn)) { e.preventDefault(); playTour(false); if (atEnd()) nudge(0.34); else step(1); }
   else if (['arrowup', 'pageup'].includes(k) || (k === ' ' && e.shiftKey && !onBtn)) { e.preventDefault(); playTour(false); step(-1); }
   else if (k === 'home') { e.preventDefault(); playTour(false); fly(0); }
   else if (k === 'end') { e.preventDefault(); playTour(false); fly(N); }
@@ -847,6 +927,67 @@ function updatePlace(i) {
   const pl = PLACE[STOPS[i]?.[2]] || 'village';
   if (pl !== lastPlace) { lastPlace = pl; ambience.setPlace(pl); }
 }
+// inside: every thing wears a small name tag, so the room explains itself before you touch anything; a tag is a button
+// (it opens that thing's story). In his own study Siddhant says hello from across the table until you pick something.
+const tagLayer = document.createElement('div');
+tagLayer.className = 'w-tags';
+tagLayer.setAttribute('aria-hidden', 'true'); // the panel's list is the accessible way to the same things
+document.body.append(tagLayer);
+let tagEls = [], hello = null;
+const short = (t) => (t.length > 26 ? `${t.slice(0, 24).replace(/[\s·,]+$/, '')}…` : t);
+function pickThing(id) {
+  if (!id) return;
+  room.focus(id);
+  if (id === HOST) ui?.hostPick?.(); else ui?.itemPick(id);
+  if (hello) hello.classList.add('is-mini');
+}
+function setTags(items, founder) {
+  tagLayer.textContent = '';
+  tagEls = items.map((it) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.tabIndex = -1; b.className = 'w-tag';
+    b.textContent = it.tag || short(it.title || '');
+    b.addEventListener('click', () => pickThing(it.id));
+    tagLayer.append(b);
+    return [it.id, b];
+  });
+  hello = null;
+  if (founder) {
+    hello = document.createElement('button');
+    hello.type = 'button'; hello.tabIndex = -1; hello.className = 'w-hello';
+    hello.innerHTML = '<b>Hey, I’m Siddhant 👋</b><span>Everything in this room is real. Tap a tag to hear its story, or tap me to ask anything.</span><i>👋 Ask me anything</i>';
+    const h = hello;
+    setTimeout(() => h.classList.add('is-mini'), 9000); // then it shrinks to a chip, out of the way of the shelves
+    hello.addEventListener('click', () => pickThing(HOST));
+    tagLayer.append(hello);
+    tagEls.push([HOST, hello]);
+  }
+}
+const tagV = new THREE.Vector3();
+function placeTags() {
+  if (!tagEls.length) return;
+  const r = canvas.getBoundingClientRect();
+  // on a wide screen the panel covers the right of the frame: tags stop at its edge
+  const pane = document.querySelector('.whome.is-open')?.getBoundingClientRect();
+  const wide = innerWidth > 760;
+  const right = pane && wide ? Math.min(r.right, pane.left - 4) : r.right;
+  const bottom = pane && !wide ? pane.top - 4 : r.bottom; // (a phone's sheet)
+  for (const [id, el] of tagEls) {
+    const p = room.anchor(id, tagV);
+    if (!p) { el.style.visibility = 'hidden'; continue; }
+    p.project(room.camera);
+    const sx = r.left + ((p.x + 1) / 2) * r.width;
+    const sy = r.top + ((1 - p.y) / 2) * r.height;
+    const off = p.z > 1 || p.x < -1.02 || sx > right - 8 || p.y > 1.02 || sy > bottom; // (or behind the panel)
+    el.style.visibility = off ? 'hidden' : '';
+    // kept wholly on screen: a tag at the frame's edge slides in rather than being cut
+    const half = (el._w ||= el.offsetWidth) / 2;
+    const x = Math.min(Math.max(sx, r.left + half + 6), right - half - 6);
+    if (!off) el.style.transform = `translate3d(${x.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
+    if (el === hello) { const m = el.classList.contains('is-mini'); if (el._mini !== m) { el._mini = m; el._w = 0; } }
+  }
+}
+
 // inside: drag to look round the room, point at a thing to see what it is, tap it to turn to it
 let peer = null;
 canvas.addEventListener('pointerdown', (e) => { if (inside) { peer = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture(e.pointerId); } });
@@ -866,7 +1007,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (!tap) return;
   const r = canvas.getBoundingClientRect();
   const id = room.pick(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1));
-  if (id) { room.focus(id); ui?.itemPick(id); }
+  pickThing(id);
 });
 
 // ---------- loop ----------
@@ -883,7 +1024,9 @@ const rollQ = new THREE.Quaternion(), zAxis = new THREE.Vector3(0, 0, 1), dolly 
 const lerp = THREE.MathUtils.lerp, sm = THREE.MathUtils.smootherstep, D2R = Math.PI / 180;
 const rail = { fov: lens(0), i: 0, d: 0 };
 function railPose(p, outPos, outQ, t = 0) {
-  const u = p * N, i = Math.min(N - 1, Math.floor(u)), g = sm(u - i, HOLD, 1 - HOLD);
+  p = p > 0 ? Math.min(1, p) : 0; // (and NaN to the start)
+  // (fast-forwarding, the camera sweeps straight through: no rest at each stop)
+  const u = p * N, i = Math.min(N - 1, Math.floor(u)), g = ffOn ? u - i : sm(u - i, HOLD, 1 - HOLD);
   railPos.getPoint((i + g) / N, outPos);
   railLook.getPoint((i + g) / N, look);
   const k = Math.round(u), d = u - k, near = 1 - sm(Math.abs(d), HOLD, 0.5);
@@ -942,12 +1085,14 @@ function frame(now) {
   if (inside) {
     room.update(t, dt);
     post.render(room.scene, room.camera, t);
+    placeTags();
     requestAnimationFrame(frame);
     return;
   }
   if (roaming) roamStep(dt);
   else {
-    smooth += (progress - smooth) * (1 - Math.exp(-dt * (reduce ? 30 : 6)));
+    smooth += (progress - smooth) * (1 - Math.exp(-dt * (reduce ? 30 : ffOn ? 14 : 6)));
+    pushDecay(dt);
     railPose(smooth, target, railQ, t);
     if (back > 0) {
       back = Math.max(0, back - dt / 1.1);
@@ -1008,6 +1153,7 @@ window.history.scrollRestoration = 'manual';
 // for the screenshot checks: the stops by name, and a jump straight to a point of the journey
 window.__rail = {
   N, names: STOPS.map((x) => x[2]),
+  state: () => ({ progress, smooth, push, atEnd: atEnd(), roaming, inside, ffOn, idxOpen }),
   jump(p) { lenis?.scrollTo(p * (document.documentElement.scrollHeight - window.innerHeight), { immediate: true }); progress = smooth = p; },
   // free roam, standing at pos and looking at look
   view(pos, look) {
