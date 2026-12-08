@@ -137,15 +137,17 @@ const portrait = new Promise((res, rej) => new THREE.TextureLoader().load(mobile
 let land, village, arena, leaves, places, quarter, life, atmos;
 async function build() {
   // painted signs use the site's fonts, so wait for them first
-  await Promise.all([
+  // the land has no lettering: raise it while the fonts arrive
+  const fonts = Promise.all([
     document.fonts.load('900 100px "Big Shoulders Display"'), document.fonts.load('100px "Dela Gothic One"', '作る戦略家一閃大会勝修行光伝巻力技戦影第章門'),
     document.fonts.load('500 20px "Azeret Mono"'), document.fonts.load('100px "Anton"'), document.fonts.load('700 20px "Archivo"'),
   ]).catch(() => {});
-  setLoad(0.2);
   land = await buildLand(scene, { mobile, sunDir });
-  setLoad(0.35); await tick();
+  setLoad(0.3); performance.mark('w:land'); await tick();
+  await fonts;
+  setLoad(0.35); performance.mark('w:fonts');
   village = await buildVillage(scene, { mobile, portrait, heightAt });
-  setLoad(0.55); await tick();
+  setLoad(0.55); performance.mark('w:village'); await tick();
   buildForest(scene, { mobile, heightAt });
   setLoad(0.7); await tick();
   arena = buildArena(scene, { mobile });
@@ -158,7 +160,7 @@ async function build() {
   atmos = buildAtmos(scene, { mobile, heightAt, colliders: village?.colliders });
   // everything lit takes the sun's shadows (what casts them is set where it's built: the buildings, the trees)
   scene.traverse((o) => { if (o.isMesh && (o.material?.isMeshToonMaterial || o.material?.isMeshStandardMaterial)) o.receiveShadow = true; });
-  setLoad(0.82);
+  setLoad(0.82); performance.mark('w:built');
   resize();
   railPose(0, camera.position, camera.quaternion);
   // compile and link every shader up front, a part of the world at a time (so the page stays responsive), for the
@@ -169,7 +171,7 @@ async function build() {
     renderer.info.programs.forEach((pr) => pr.getUniforms()); // waits for the link here, not in the first frame
     await tick();
   }
-  renderer.setRenderTarget(null);
+  renderer.setRenderTarget(null); performance.mark('w:compiled');
   await portrait.catch(() => {});
   setLoad(1);
 }
@@ -1182,5 +1184,5 @@ build().then(() => {
     rolling = true;
     showCard(0);
     setTimeout(() => wl.remove(), 1600);
-  }, 250);
+  }, 60);
 });

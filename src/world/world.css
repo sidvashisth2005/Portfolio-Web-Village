@@ -532,7 +532,7 @@ kbd { font: inherit; padding: 1px 6px; border: 1px solid rgba(244, 242, 238, .35
 .w-nav { align-items: center; }
 /* Meet Siddhant: his face, so it reads as a person and not another menu item */
 .w-me { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px 0 4px; border-radius: 999px; border: 1px solid rgba(255, 214, 10, .45); background: rgba(6, 6, 8, .55); backdrop-filter: blur(6px); color: var(--paper); font: 700 var(--fs-label)/1 var(--f-body); font-stretch: 125%; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; cursor: pointer; transition: border-color .25s, background .25s; }
-.w-me img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; object-position: 50% 10%; background: linear-gradient(160deg, var(--crimson), #4a0a14); }
+.w-me img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; object-position: 50% 30%; background: linear-gradient(160deg, var(--crimson), #4a0a14); }
 .w-me:hover { border-color: var(--ki); background: rgba(255, 214, 10, .1); }
 /* the mode switch: one control with two sides, so Free roam reads as a different way to see the village */
 .w-mode { position: relative; display: flex; padding: 4px; border-radius: 999px; background: rgba(6, 6, 8, .7); border: 1px solid rgba(244, 242, 238, .22); backdrop-filter: blur(6px); }
