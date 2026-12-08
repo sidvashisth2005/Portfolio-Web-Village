@@ -403,14 +403,16 @@ window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(
 document.fonts?.ready.then(fitPanels);
 fitPanels();
 let unwrapped = false;
+const unwrap = () => { if (!unwrapped) { unwrapped = true; document.body.classList.add('is-unwrapped'); } };
 function updatePanels(p) {
+  // reaching the last panel (Contact, and Part 2) opens the gift on the chapter bar, and it stays open
+  const last = panels[panels.length - 1];
+  if (last && p >= last.r[0]) unwrap();
   panels.forEach((x) => {
     const on = p >= x.r[0] && p < x.r[1];
     if (on !== x.on) {
       x.on = on; x.el.classList.toggle('is-on', on);
       document.body.classList.toggle('has-panel', panels.some((y) => y.on));
-      // reaching the last panel opens the gift on the chapter bar, and it stays open
-      if (on && x.el.dataset.key === 'end' && !unwrapped) { unwrapped = true; document.body.classList.add('is-unwrapped'); }
     }
   });
 }
@@ -893,6 +895,7 @@ let push = 0, pushAt = 0, leaving = false;
 const atEnd = () => !roaming && !inside && !ffOn && !idxOpen && progress >= 0.999 && smooth > 1 - 0.1 / N && !document.querySelector('.wdlg:not([hidden])');
 function nudge(d) {
   if (leaving || !atEnd()) return;
+  unwrap();
   push = Math.min(1, push + d); pushAt = performance.now();
   portal.style.setProperty('--p', push.toFixed(3));
   portal.classList.add('is-on');
