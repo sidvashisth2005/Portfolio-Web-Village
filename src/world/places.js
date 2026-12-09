@@ -60,7 +60,7 @@ export function buildPlaces(scene, { mobile }) {
   const tex = new THREE.TextureLoader();
   // each place is built at 1:1 round its own origin, then placed and scaled up as one piece
   const sites = [];
-  const photos = []; // the grove's photographs, loading (the world waits for them before it shows)
+  const photoLoads = []; // the grove's photographs, loading (the world waits for them before it shows)
   function site(key) {
     const { at, scale: k, ry = 0 } = LAYOUT[key];
     const sg = new THREE.Group();
@@ -248,7 +248,7 @@ export function buildPlaces(scene, { mobile }) {
     rim.position.set(0, 6.2, -0.25);
     frame.add(rim);
     [-2.4, 2.4].forEach((o) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.5, 0.4), toon(0x3a2418)); p.position.set(o, 2.2, -0.25); frame.add(p); });
-    photos.push(new Promise((res) => tex.load(ph.src.replace('gallery/', 'gallery/gl/'), (t) => { t.colorSpace = THREE.SRGBColorSpace; pic.material.map = t; pic.material.color.set(0xffffff); pic.material.needsUpdate = true; res(t); }, undefined, () => res(null))));
+    photoLoads.push(new Promise((res) => tex.load(ph.src.replace('gallery/', 'gallery/gl/'), (t) => { t.colorSpace = THREE.SRGBColorSpace; pic.material.map = t; pic.material.color.set(0xffffff); pic.material.needsUpdate = true; res(t); }, undefined, () => res(null))));
   });
 
   }
@@ -345,7 +345,7 @@ export function buildPlaces(scene, { mobile }) {
   });
   const tmp = new THREE.Vector3();
   return {
-    ready: Promise.all(photos),
+    ready: Promise.all(photoLoads),
     group: g, colliders,
     // roaming: 0..1, how far free roam has faded in; cam: where the camera is
     update(t, cam, roaming = 0) {

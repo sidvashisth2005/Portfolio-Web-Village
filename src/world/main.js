@@ -265,8 +265,8 @@ const STOPS = [
   // a slow pan round the ring, a few photographs at a time
   ...PHOTO_SHOTS.map((g, k) => [...photoShot((g[0] + g[g.length - 1]) / 2), `photos${k + 1}`]),
   ...QUARTER,
-  [[80, 170, 120], [40, 294, CZ], 'rise'], // rising toward the cliff
-  [P('mast', -40, 16, 50), P('mast', 8, 14, 9), 'onair'], // the radio mast and the ON AIR hut
+  [[80, 170, 120], [-24, 222, CZ], 'rise'], // rising toward the cliff: the carved face and the clifftop above it
+  [P('mast', -34, 26, 66), P('mast', 4, 11, 4), 'onair'], // the radio mast and the ON AIR hut, from out over the cliff's edge: the drop and the valley's far hills below it
   [P('summit', 0, 14, 32), [-10, 40, 200], 'summit'], // past the summit rail: the whole village at sunset
 ];
 // Every stop is a shot, planned like a film: a lens (fov, degrees on desktop), a tilt of the horizon (roll, degrees),

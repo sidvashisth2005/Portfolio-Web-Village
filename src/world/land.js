@@ -9,7 +9,7 @@ import { grass, rock } from './textures.js';
 // crest, a river with an arched bridge, the village wall, and an anime sunset over all of it.
 export const LAYOUT = {
   wallR: 300,
-  wallH: 32, // the village wall stands well above the rooftops
+  wallH: 40, // the village wall stands well above the rooftops
   gateZ: 300,
   riverZ: 150,
   arena: new THREE.Vector3(470, 0, -60),
@@ -334,23 +334,47 @@ export async function buildLand(scene, { mobile, sunDir }) {
   // the village wall: a great ring that towers over the rooftops. A battered stone footing, a plastered curtain
   // with a timber band and a tiled coping, buttresses at intervals and a watchtower every few hundred metres,
   // broken only at the gate (whose towers close the gap: see village.js)
-  const W = LAYOUT.wallR, segs = mobile ? 90 : 150, WH = LAYOUT.wallH, T = 9;
-  const segL = (2 * Math.PI * W) / segs + 0.3;
+  const W = LAYOUT.wallR, WH = LAYOUT.wallH, T = 12, SEG = mobile ? 180 : 320;
   const gapA = 0.125; // half the gate's opening, as an angle
   const offGate = (a) => Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2)));
   const at = (a, rOff, y, ry) => new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * (W + rOff), y, Math.sin(a) * (W + rOff)), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(1, 1, 1));
-  for (let i = 0; i < segs; i++) {
-    const a = (i / segs) * Math.PI * 2;
-    if (offGate(a) < gapA) continue;
-    const x = Math.cos(a) * W, z = Math.sin(a) * W, ry = -a + Math.PI / 2;
-    bins.add('stone', box(segL, 11, T + 3, 0x6f625b, { at: [x, 5.5, z], rot: [0, ry, 0] })); // the footing, wider than the wall
-    bins.add('stone', box(segL, 1.2, T + 1.6, 0x5a4f49, { at: [x, 11.4, z], rot: [0, ry, 0] }));
-    bins.add('plaster', box(segL, WH - 12, T, 0xe9dcc6, { at: [x, 12 + (WH - 12) / 2, z], rot: [0, ry, 0] }));
-    bins.add('wood', box(segL, 1.1, T + 0.5, 0x4a2e22, { at: [x, WH - 4.5, z], rot: [0, ry, 0] })); // the timber band under the eaves
-    bins.add('wood', box(segL, 1.6, T + 0.8, 0x3a2418, { at: [x, WH - 0.8, z], rot: [0, ry, 0] }));
-    bins.addAll(gableRoof(T, segL, 2.6, 1.6, 0x4a4552).map((p) => ['roof', p]), at(a, 0, WH, ry + Math.PI / 2));
-    // a buttress every fifth panel, on both faces
-    if (i % 5 === 0) [-1, 1].forEach((side) => bins.add('stone', box(3.2, WH - 3, 3.4, 0x7f6f66, { at: [Math.cos(a) * (W + side * (T / 2 + 1.5)), (WH - 3) / 2, Math.sin(a) * (W + side * (T / 2 + 1.5))], rot: [0, ry, 0] })));
+  // the wall is one true ring, not a string of straight panels: each face a slice of a cylinder (three.js measures
+  // its angle from +z, where the gate is, so the slice simply leaves the gate's opening out)
+  const T0 = gapA, TL = Math.PI * 2 - gapA * 2;
+  const flip = (geo) => { // turn a face inside out: for the faces that look in toward the village
+    const P = geo.attributes.position, Nn = geo.attributes.normal, U = geo.attributes.uv, C = geo.attributes.color;
+    for (let i = 0; i < P.count; i += 3) for (const at2 of [P, Nn, U, C]) { if (!at2) continue; const k = at2.itemSize; for (let j = 0; j < k; j++) { const t = at2.array[(i + 1) * k + j]; at2.array[(i + 1) * k + j] = at2.array[(i + 2) * k + j]; at2.array[(i + 2) * k + j] = t; } }
+    for (let i = 0; i < Nn.array.length; i++) Nn.array[i] = -Nn.array[i];
+    return geo;
+  };
+  const band = (rTop, rBot, h, y, color, inward, tile) => {
+    const geo = paint(new THREE.CylinderGeometry(rTop, rBot, h, SEG, 1, true, T0, TL).translate(0, y + h / 2, 0), color);
+    if (tile) { const uv = geo.attributes.uv, around = (TL * (rTop + rBot)) / 2 / tile, up = Math.hypot(h, rTop - rBot) / tile; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * around, uv.getY(i) * up); }
+    return inward ? flip(geo) : geo;
+  };
+  const ledge = (r0, r1, y, color) => paint(new THREE.RingGeometry(r0, r1, SEG, 1, -Math.PI / 2 + gapA, TL).rotateX(-Math.PI / 2).translate(0, y, 0), color);
+  const F = T / 2 + 1.8; // the footing stands out from both faces
+  bins.add('stone', band(W + F, W + F + 0.8, 11, 0, 0x6f625b)); // the footing, battered: a little wider at the foot
+  bins.add('stone', band(W - F, W - F - 0.8, 11, 0, 0x6f625b, true));
+  bins.add('stone', ledge(W - F, W + F, 11, 0x5a4f49));
+  bins.add('plaster', band(W + T / 2, W + T / 2, WH - 11, 11, 0xe9dcc6)); // the plastered curtain, both faces
+  bins.add('plaster', band(W - T / 2, W - T / 2, WH - 11, 11, 0xe9dcc6, true));
+  [[WH - 5, 1.2, 0x4a2e22], [WH - 1.6, 1.6, 0x3a2418]].forEach(([y, h, c]) => { // the timber bands under the eaves
+    bins.add('wood', band(W + T / 2 + 0.3, W + T / 2 + 0.3, h, y, c));
+    bins.add('wood', band(W - T / 2 - 0.3, W - T / 2 - 0.3, h, y, c, true));
+  });
+  // the coping: a tiled roof all the way round, a rounded ridge on top, overhanging both faces
+  const O = T / 2 + 2, RISE = 3.4;
+  bins.add('roof', band(W + 0.6, W + O, RISE, WH, 0x4a4552, false, 0.9));
+  bins.add('roof', band(W - 0.6, W - O, RISE, WH, 0x4a4552, true, 0.9));
+  bins.add('roof', paint(new THREE.TorusGeometry(W, 0.9, 6, SEG, TL).rotateX(Math.PI / 2).rotateY(-(Math.PI / 2 + gapA)).translate(0, WH + RISE, 0).toNonIndexed(), 0x2a2228));
+  // buttresses, on both faces, every twelve metres or so
+  const nb = Math.round((2 * Math.PI * W) / 12);
+  for (let i = 0; i < nb; i++) {
+    const a = (i / nb) * Math.PI * 2;
+    if (offGate(a) < gapA + 0.03) continue;
+    const ry = -a + Math.PI / 2;
+    [-1, 1].forEach((side) => bins.add('stone', box(3.2, WH - 4, 3.6, 0x7f6f66, { at: [Math.cos(a) * (W + side * (T / 2 + 1.6)), (WH - 4) / 2, Math.sin(a) * (W + side * (T / 2 + 1.6))], rot: [0, ry, 0] })));
   }
   // watchtowers: square keeps standing proud of the wall, two tiers of roof, a lit window toward the village
   const towers = mobile ? 10 : 14;
