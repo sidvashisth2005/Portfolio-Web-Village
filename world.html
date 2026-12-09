@@ -32,13 +32,13 @@
   <!-- 一閃: the world opens with a cut -->
   <div class="wl" id="wl" role="status" aria-label="Loading the world">
     <div class="wl__half wl__half--a"><div class="wl__in">
-      <p class="label">Siddhant Vashisth · The Arc</p>
-      <p class="wl__name">Entering the village</p>
+      <p class="label"><span data-c="profile.name"></span> · The Arc</p>
+      <p class="wl__name" data-c="world.loader"></p>
       <span class="wl__bar"><i id="wl-bar"></i></span>
     </div></div>
     <div class="wl__half wl__half--b" aria-hidden="true"><div class="wl__in">
-      <p class="label">Siddhant Vashisth · The Arc</p>
-      <p class="wl__name">Entering the village</p>
+      <p class="label"><span data-c="profile.name"></span> · The Arc</p>
+      <p class="wl__name" data-c="world.loader"></p>
       <span class="wl__bar"><i></i></span>
     </div></div>
     <span class="wl__slash" aria-hidden="true"></span>
@@ -47,12 +47,12 @@
   <canvas class="w-canvas" id="w-canvas" aria-hidden="true"></canvas>
 
   <header class="w-head">
-    <a class="w-id" href="./?site=2d" aria-label="Siddhant Vashisth: open the full portfolio site">
-      <span class="w-seal" aria-hidden="true"><span>SV</span></span>
-      <span class="w-id__t"><b>Siddhant Vashisth</b><em>Strategist · Builder · Class of 2027</em></span>
+    <a class="w-id" href="./?site=2d" aria-label="Siddhant Vashisth: open the full portfolio site" data-cb data-c-aria-label="{profile.name}: open the full portfolio site">
+      <span class="w-seal" aria-hidden="true"><span data-c="profile.initials"></span></span>
+      <span class="w-id__t"><b data-c="profile.name"></b><em><span data-c="profile.role"></span> · <span data-c="profile.classOf"></span></em></span>
     </a>
     <nav class="w-nav" aria-label="Site">
-      <button class="w-me" type="button" id="w-meet" data-me aria-label="Meet Siddhant: step inside his study"><img src="img/avatar.webp" alt="" width="34" height="34" /><span class="w-hide-s">Meet Siddhant</span></button>
+      <button class="w-me" type="button" id="w-meet" data-me aria-label="Meet Siddhant: step inside his study" data-cb data-c-aria-label="Meet {profile.first}: step inside the study"><img src="img/avatar.webp" alt="" width="34" height="34" data-cb data-c-src="{profile.avatar}" /><span class="w-hide-s">Meet <span data-c="profile.first"></span></span></button>
       <!-- the two ways to see the village: the guided tour, or walking it yourself -->
       <div class="w-mode" role="group" aria-label="How to explore the village">
         <button type="button" class="w-mode__b" id="w-tourmode" aria-pressed="true" title="Guided tour: scroll, or press play"><span class="w-mode__ic" aria-hidden="true">道</span><span class="w-hide-s">Tour</span></button>
@@ -63,20 +63,20 @@
         <svg class="w-icon__on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
       </button>
       <button class="w-pill w-pill--index" type="button" id="w-toc-btn" aria-label="Index of chapters" aria-expanded="false" aria-controls="w-toc"><span class="w-burger" aria-hidden="true"><i></i><i></i><i></i></span><span class="w-hide-s">Index</span></button>
-      <a class="w-pill w-pill--cv" href="resume.pdf" download aria-label="Download résumé"><span class="w-hide-s">Résumé</span><span class="w-cv" aria-hidden="true">CV</span> ↓</a>
-      <a class="w-pill w-pill--red" href="mailto:siddhantvashisth05@gmail.com" data-scroll-open>Hire me <span aria-hidden="true">↗</span></a>
+      <a class="w-pill w-pill--cv" href="resume.pdf" download data-cb data-c-href="{profile.resume}" aria-label="Download résumé"><span class="w-hide-s">Résumé</span><span class="w-cv" aria-hidden="true">CV</span> ↓</a>
+      <a class="w-pill w-pill--red" href="mailto:siddhantvashisth05@gmail.com" data-scroll-open data-cb data-c-href="mailto:{profile.email}">Hire me <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
 
   <!-- The text lives in HTML over the world: readable, selectable and indexable. Each panel shows over a stretch of the journey. -->
   <main id="w-content" class="w-panels">
     <section class="w-panel w-panel--hero" data-key="hero" aria-labelledby="w-name">
-      <p class="label label--red">B.Tech CSE · JUET Guna · Class of 2027</p>
-      <h1 class="w-name" id="w-name"><span>Siddhant</span><span>Vashisth</span></h1>
-      <p class="w-lede">Business strategist and builder. I turn raw market signal into products and pitches across AgriTech, AR and AI.</p>
+      <p class="label label--red" data-c="hero.eyebrow"></p>
+      <h1 class="w-name" id="w-name" data-c="@worldName"></h1>
+      <p class="w-lede" data-c="hero.lede"></p>
       <div class="w-ctas">
         <button class="w-pill w-pill--red w-pill--lg" type="button" data-play>▶ Play the tour</button>
-        <a class="w-pill w-pill--lg" href="mailto:siddhantvashisth05@gmail.com" data-scroll-open>Hire me ↗</a>
+        <a class="w-pill w-pill--lg" href="mailto:siddhantvashisth05@gmail.com" data-scroll-open data-cb data-c-href="mailto:{profile.email}">Hire me ↗</a>
       </div>
       <!-- how to explore, in one quiet line: scroll, or walk it yourself -->
       <ul class="w-ways" aria-label="Ways to explore">
@@ -88,41 +88,37 @@
     </section>
 
     <section class="w-panel w-panel--center" data-key="welcome" aria-label="Welcome">
-      <p class="label">Welcome to the arc of</p>
-      <p class="w-big">Siddhant</p>
-      <p class="w-jp" lang="ja">作る戦略家</p>
-      <p class="label muted">The strategist who builds</p>
+      <p class="label" data-c="hero.welcome"></p>
+      <p class="w-big" data-c="profile.first"></p>
+      <p class="w-jp" lang="ja" data-c="profile.taglineJp"></p>
+      <p class="label muted" data-c="world.welcomeSub"></p>
     </section>
 
     <section class="w-panel w-panel--left" data-key="about" aria-label="About">
-      <p class="label label--red">本部 · Headquarters</p>
-      <h2 class="w-h2">I find the market, then build for it.</h2>
-      <p class="w-lede w-hide-m">Final-year CSE at JUET Guna. Research intern at IIITDM, team lead at 19.</p>
-      <ul class="w-facts">
-        <li><b>#1</b><span>of 6,200+ at HackNITR 7.0</span></li>
-        <li><b>0%</b><span>attacks that beat my 5G defense</span></li>
-        <li><b>2026</b><span>free from Q4</span></li>
-      </ul>
+      <p class="label label--red" data-c="world.about.kicker"></p>
+      <h2 class="w-h2" data-c="world.about.title"></h2>
+      <p class="w-lede w-hide-m" data-c="world.about.lede"></p>
+      <ul class="w-facts" data-c="@worldFacts"></ul>
       <div class="w-ctas"><button class="w-pill w-pill--red" type="button" data-me>Step inside ↗</button></div>
     </section>
 
     <section class="w-panel w-panel--right" data-key="monument" aria-label="The monument">
-      <p class="label label--red">顔 · The monument</p>
-      <h2 class="w-h2">Every hidden village carves its leaders into the rock.</h2>
-      <p class="w-lede">This one carved the strategist who builds it. 作る戦略家 runs down the stone beside him; the 閃 crest watches from the right.</p>
+      <p class="label label--red" data-c="world.monument.kicker"></p>
+      <h2 class="w-h2" data-c="world.monument.title"></h2>
+      <p class="w-lede" data-c="world.monument.lede"></p>
     </section>
 
     <section class="w-panel w-panel--right" data-key="tournament" aria-label="The tournament">
-      <p class="label label--red">大会編 · The tournament arc</p>
-      <h2 class="w-h2">Beyond the forest, the exam stadium.</h2>
-      <p class="w-lede">HackNITR 7.0 drew 6,200+ participants from 20+ countries. Every figure in those stands is one of them. One team was about to take the whole thing.</p>
+      <p class="label label--red" data-c="world.tournament.kicker"></p>
+      <h2 class="w-h2" data-c="world.tournament.title"></h2>
+      <p class="w-lede" data-c="world.tournament.lede"></p>
     </section>
 
     <section class="w-panel w-panel--arena" id="w-arena" data-key="rank" aria-labelledby="w-rank">
-      <p class="label label--red">勝 · Rank 1 · International</p>
-      <h2 class="w-rank" id="w-rank"><b>#1</b><span>of 6,200+</span></h2>
-      <p class="w-lede">Topped 6,200+ participants from 20+ countries with the most advanced livestock-monitoring build, adding BLE and data hashing for tamper-proof telemetry. Sole presenter to a global jury.</p>
-      <p class="label muted">HackNITR 7.0 · 20+ countries · sole presenter</p>
+      <p class="label label--red" data-c="world.rank.kicker"></p>
+      <h2 class="w-rank" id="w-rank"><b data-c="world.rank.num"></b><span data-c="world.rank.of"></span></h2>
+      <p class="w-lede" data-c="world.rank.lede"></p>
+      <p class="label muted" data-c="world.rank.meta"></p>
     </section>
 
   </main>
@@ -160,12 +156,12 @@
         <button class="wdlg__x" type="button" data-index-close aria-label="Close the index">✕</button>
       </div>
       <div class="w-toc__me">
-        <img src="img/hero-cutout.webp" alt="Siddhant Vashisth" width="88" height="88" loading="lazy" />
-        <div><h2>Siddhant Vashisth</h2><p>Business strategist and builder. Final-year B.Tech CSE at JUET Guna; open to BD, growth and product roles from Q4 2026.</p></div>
+        <img src="img/hero-cutout.webp" alt="Siddhant Vashisth" width="88" height="88" loading="lazy" data-cb data-c-alt="{profile.name}" />
+        <div><h2 data-c="profile.name"></h2><p data-c="world.index"></p></div>
       </div>
       <div class="w-toc__acts">
-        <a class="w-pill w-pill--red" href="mailto:siddhantvashisth05@gmail.com" data-scroll-open>Hire me ↗</a>
-        <a class="w-pill" href="resume.pdf" download>Résumé ↓</a>
+        <a class="w-pill w-pill--red" href="mailto:siddhantvashisth05@gmail.com" data-scroll-open data-cb data-c-href="mailto:{profile.email}">Hire me ↗</a>
+        <a class="w-pill" href="resume.pdf" download data-cb data-c-href="{profile.resume}">Résumé ↓</a>
         <button class="w-pill" type="button" data-me>Meet me ↗</button>
         <a class="w-pill w-pill--full" href="./?site=2d">Full 2D portfolio ↗</a>
       </div>

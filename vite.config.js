@@ -70,20 +70,17 @@ function prefetchScenes() {
   };
 }
 
-// Prerender the data-driven sections into index.html: content is in the HTML for first paint and for crawlers,
-// and the browser skips building it with JavaScript at startup.
+// Prerender content/site.json into index.html (see build/pages.js): content is in the HTML for first paint and for
+// crawlers, and the browser skips building it with JavaScript at startup.
 function prerender() {
   return {
     name: 'prerender-content',
     async transformIndexHtml(html, ctx) {
-      if (!ctx.filename.endsWith('index.html')) return html; // world.html has its own markup
-      const { contentHTML, NUMERALS } = await import(`${pathToFileURL(resolve('src/content.js')).href}?t=${Date.now()}`);
-      for (const [id, inner] of Object.entries(contentHTML())) {
-        const re = new RegExp(`(<([a-z]+)\\b[^>]*\\bid="${id}"[^>]*>)(</\\2>)`);
-        if (!re.test(html)) throw new Error(`prerender: no empty #${id}`);
-        html = html.replace(re, (_, open, tag, close) => open + inner + close);
-      }
-      return html.replace('id="lvl-stage"', `id="lvl-stage" data-numerals="${NUMERALS.join('')}"`);
+      // (world.html builds in vite.world.config.js; this covers it under `npm run dev`)
+      const page = ctx.filename.endsWith('world.html') ? 'world' : ctx.filename.endsWith('index.html') ? 'index' : null;
+      if (!page) return html;
+      const { renderPage } = await import(`${pathToFileURL(resolve('build/pages.js')).href}?t=${Date.now()}`);
+      return renderPage(html, page);
     },
   };
 }

@@ -1,8 +1,11 @@
 // The HTML layer for the stops beyond the stadium intro: built from the same data as the full site, so the
 // numbers and words match everywhere. Each panel names its stop with data-key; main.js decides when it shows.
-import { stats, moves, dojos, awards, leadership, episodes, gallery, profile } from '../data.js';
+import { awards, leadership, episodes, profile, site } from '../data.js';
+import { stats, moves, dojos, gallery } from './wdata.js';
+import { word } from '../bind.js';
 
 const NUM = ['壱', '弐', '参', '肆'];
+const W = () => site.world || {};
 const fmt = (n) => n.toLocaleString('en-IN');
 const pad = (n) => String(n).padStart(2, '0');
 // the grove's photographs, three shots along the ring (indices into the ten hung there)
@@ -24,21 +27,22 @@ const side = (key, at, label, kj, title, line, items) => `<section class="w-pane
 
 export function panelsHTML() {
   const stages = [...dojos].reverse();
+  const sd = W().sides || {}, wf = W().flashbacks || {}, wo = W().onair || {}, wc = W().contact || {};
   return `
     <section class="w-panel w-panel--top w-card" data-key="sides" aria-label="Two sides">
-      <p class="label label--red">二面 · Two sides, one person</p>
-      <h2 class="w-h2">Strategist on one side. Builder on the other.</h2>
-      <p class="w-intro">What the market needs, and the thing that answers it.</p>
+      <p class="label label--red">${esc(sd.kicker)}</p>
+      <h2 class="w-h2">${esc(sd.title)}</h2>
+      <p class="w-intro">${esc(sd.intro)}</p>
     </section>
-    ${side('sideA', 'right', 'Side A · Strategist', '略', 'The strategist', 'Reading the market before building for it.', ['Market research', 'ROI and unit economics', 'Go-to-market', 'The pitch: sole presenter on six-plus hackathon stages'])}
-    ${side('sideB', 'left', 'Side B · Builder', '技', 'The builder', 'Shipping the thing the research says should exist.', ['Python · adversarial ML', 'Flutter apps', 'ARCore', 'IoT hardware and firmware'])}
+    ${side('sideA', 'right', esc(sd.a?.label), esc(sd.a?.kj), esc(sd.a?.title), esc(sd.a?.line), (sd.a?.items || []).map(esc))}
+    ${side('sideB', 'left', esc(sd.b?.label), esc(sd.b?.kj), esc(sd.b?.title), esc(sd.b?.line), (sd.b?.items || []).map(esc))}
 
     <section class="w-panel w-panel--low w-card" data-key="stats" aria-label="Battle stats">
       <p class="label label--red">戦績 · Battle stats</p>
-      <h2 class="w-h2">Six numbers.</h2>
+      <h2 class="w-h2">${word(stats.length)} numbers.</h2>
     </section>
-    ${[0, 3].map((o, k) => `<section class="w-panel w-panel--low w-card" data-key="stats${k ? 'R' : 'L'}" aria-label="Battle stats ${o + 1} to ${o + 3}">
-      <p class="label label--red">戦績 · Plaques ${o + 1}–${o + 3} of 6</p>
+    ${[0, 3].filter((o) => o < stats.length).map((o, k) => `<section class="w-panel w-panel--low w-card" data-key="stats${k ? 'R' : 'L'}" aria-label="Battle stats ${o + 1} to ${o + 3}">
+      <p class="label label--red">戦績 · Plaques ${o + 1}–${Math.min(o + 3, stats.length)} of ${stats.length}</p>
       <ul class="w-stats">${stats.slice(o, o + 3).map((st) => `<li><b>${st.from !== undefined ? `${st.from}→` : ''}${fmt(st.value)}${st.suffix}</b><span>${esc(st.label)}</span><em>${st.kanji} ${esc(st.meaning)} · ${esc(st.type)}</em></li>`).join('')}</ul>
     </section>`).join('')}
 
@@ -53,25 +57,25 @@ export function panelsHTML() {
     </section>
     <section class="w-panel w-panel--right w-card" data-key="moves" aria-label="Special moves">
       <p class="label label--red">必殺技 · Special moves</p>
-      <h2 class="w-h2">Four projects.</h2>
-      <ol class="w-index">${moves.map((m) => `<li><span class="w-kj" aria-hidden="true">${m.kanji}</span>${esc(m.title)}</li>`).join('')}</ol>
+      <h2 class="w-h2">${word(moves.length)} projects.</h2>
+      <ol class="w-index">${moves.map((m) => `<li><span class="w-kj" aria-hidden="true">${esc(m.kanji)}</span>${esc(m.title)}</li>`).join('')}</ol>
     </section>
     ${moves.map((m, i) => `<section class="w-panel w-panel--right w-card" data-key="scroll${i + 1}" aria-label="${esc(m.title)}">
-      <p class="label label--red">巻 · Scroll ${i + 1} of 4 · ${esc(m.category)}</p>
-      <h2 class="w-h2 w-h2--kj"><span class="w-kj" aria-hidden="true">${m.kanji}</span>${esc(m.title)}</h2>
+      <p class="label label--red">巻 · Scroll ${i + 1} of ${moves.length} · ${esc(m.category)}</p>
+      <h2 class="w-h2 w-h2--kj"><span class="w-kj" aria-hidden="true">${esc(m.kanji)}</span>${esc(m.title)}</h2>
       <p class="w-big-stat"><b>${esc(m.big)}</b> ${esc(m.bigLabel)}</p>
       <p class="w-intro">${esc(m.bullets?.[0] || '')}</p>
       <p class="w-meta">${m.award ? `${esc(m.award)} · ` : ''}${(m.tags || []).map(esc).join(' · ')}</p>
-      ${m.github ? `<a class="w-pill w-pill--sm" href="${m.github}" target="_blank" rel="noopener">Case file on GitHub ↗</a>` : ''}
+      ${m.github ? `<a class="w-pill w-pill--sm" href="${esc(m.github)}" target="_blank" rel="noopener">Case file on GitHub ↗</a>` : ''}
     </section>`).join('')}
 
     <section class="w-panel w-panel--right w-card" data-key="training" aria-label="The training arc">
       <p class="label label--red">修行編 · The training arc</p>
-      <h2 class="w-h2">Four internships.</h2>
+      <h2 class="w-h2">${word(stages.length)} internships.</h2>
       <ol class="w-index">${stages.map((d, i) => `<li><span class="w-kj" aria-hidden="true">${NUM[i]}</span>${esc(d.name || d.company.replace(/ Pvt\. Ltd\./, ''))}</li>`).join('')}</ol>
     </section>
     ${stages.map((d, i) => `<section class="w-panel w-panel--right w-card" data-key="stage${i + 1}" aria-label="${esc(d.company)}">
-      <p class="label label--red">修行 · Stage ${i + 1} of 4 · ${esc(d.period)}</p>
+      <p class="label label--red">修行 · Stage ${i + 1} of ${stages.length} · ${esc(d.period)}</p>
       <h2 class="w-h2 w-h2--kj"><span class="w-kj" aria-hidden="true">${NUM[i]}</span>${esc(d.name || d.company.replace(/ Pvt\. Ltd\./, ''))}</h2>
       <p class="w-meta">${esc(d.role)} · ${esc(d.where)}</p>
       <p class="w-big-stat"><b>${esc(d.metric)}</b> ${esc(d.metricLabel)}</p>
@@ -93,12 +97,12 @@ export function panelsHTML() {
 
     <section class="w-panel w-panel--left w-card" data-key="flashbacks" aria-label="Flashbacks">
       <p class="label label--red">回想 · Flashbacks</p>
-      <h2 class="w-h2">Frames from the arc.</h2>
-      <p class="w-lede">Stages, juries and the team. All real.</p>
+      <h2 class="w-h2">${esc(wf.title)}</h2>
+      <p class="w-lede">${esc(wf.lede)}</p>
       <a class="w-pill w-pill--lg" href="./?site=2d#flashbacks">See them all ↗</a>
     </section>
     ${PHOTO_SHOTS.map((g, k) => `<section class="w-panel w-panel--low w-card w-card--strip" data-key="photos${k + 1}" aria-label="Photographs">
-      <p class="label label--red">回想 · Frames ${g[0] + 1}–${g[g.length - 1] + 1} of ${gallery.slice(0, 10).length}</p>
+      <p class="label label--red">回想 · Frames ${g[0] + 1}–${g[g.length - 1] + 1} of ${gallery.length}</p>
       <ol class="w-strip">${g.map((i) => `<li><span>${pad(i + 1)}</span>${esc(gallery[i].caption)}</li>`).join('')}</ol>
     </section>`).join('')}
 
@@ -116,20 +120,20 @@ export function panelsHTML() {
 
     <section class="w-panel w-panel--right w-card" data-key="onair" aria-label="On air">
       <p class="label label--red">放送 · On air</p>
-      <h2 class="w-h2">The podcast.</h2>
-      <p class="w-intro">Business development, pitching and building teams.</p>
+      <h2 class="w-h2">${esc(wo.title)}</h2>
+      <p class="w-intro">${esc(wo.intro)}</p>
       <ol class="w-eps">${episodes.map((e) => `<li><span class="label muted">${esc(e.ep)}</span>${esc(e.title)}</li>`).join('')}</ol>
       <button class="w-pill w-pill--red w-pill--lg" type="button" id="w-play" aria-pressed="false">▶ Play a clip</button>
-      <audio id="w-audio" src="media/podcast-ep01.mp3" preload="none"></audio>
+      <audio id="w-audio" src="${esc(site.sections?.onair?.audio || 'media/podcast-ep01.mp3')}" preload="none"></audio>
     </section>
 
     <section class="w-panel w-panel--end w-card" data-key="contact" aria-label="Contact, and part 2">
-      <p class="label label--red">つづく · End of part one</p>
-      <h2 class="w-h2">The next arc starts with you.</h2>
-      <p class="w-lede">Open to BD, growth and product roles from Q4 2026. Remote or relocating.</p>
+      <p class="label label--red">${esc(wc.kicker)}</p>
+      <h2 class="w-h2">${esc(wc.title)}</h2>
+      <p class="w-lede">${esc(wc.lede)}</p>
       <div class="w-ctas">
         <a class="w-pill w-pill--red w-pill--lg" href="mailto:${profile.email}" data-scroll-open>Hire me ↗</a>
-        <a class="w-pill w-pill--lg" href="resume.pdf" download>Résumé ↓</a>
+        <a class="w-pill w-pill--lg" href="${esc(profile.resume || 'resume.pdf')}" download>Résumé ↓</a>
       </div>
       <!-- part 2, promised on the first screen: one plain link, or just keep scrolling -->
       <a class="w-part2" href="./?site=2d&amp;from=world">

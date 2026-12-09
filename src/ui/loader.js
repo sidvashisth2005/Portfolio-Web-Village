@@ -4,7 +4,8 @@
 import gsap from 'gsap';
 
 export function createLoader(root) {
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // the admin's live preview reloads on every edit, so it skips the intro like reduced motion does
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches || /[?&]preview=1\b/.test(location.search);
   const halfA = root.querySelector('.pl-half--a');
 
   // the letters are already split in the HTML so the CSS intro runs before any script

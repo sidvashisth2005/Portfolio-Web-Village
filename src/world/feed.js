@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { LAYOUT } from './land.js';
 import { toon } from './toon.js';
-import { profile, awards, linkedinPosts, headline } from '../data.js';
+import { profile, awards, linkedinPosts } from '../data.js';
 
 // where it stands, in the library's own units (see places.js: the open front faces +z), and which way it faces
 export const FEED = { at: [20, 9.5, 18], n: [-0.3, 0.954], w: 14, h: 7 };
@@ -126,7 +126,7 @@ function draw(x, W, H, data, state) {
   x.save(); x.translate(P + 9, 133); x.scale(1.6, 1.6); x.fillStyle = '#fff'; x.fill(IN); x.restore();
   x.font = `700 40px ${F.body}`; x.fillStyle = C.paper; x.letterSpacing = '4px'; x.fillText('LINKEDIN', P + 76, 168); x.letterSpacing = '0px';
   x.fillStyle = C.paper; x.fillText(fit(x, profile.name.toUpperCase(), PW, 88, 400, F.display), P, 286);
-  x.fillStyle = C.soft; x.fillText(fit(x, headline, PW, 34, 500, F.body), P, 336);
+  x.fillStyle = C.soft; x.fillText(fit(x, profile.headline, PW, 34, 500, F.body), P, 336);
   label(x, fit(x, 'Open to BD · growth · product, Q4 2026', PW, 22, 500, F.mono), P, 380, C.ki, 22);
   const posts = (linkedinPosts || []).slice(0, 3);
   let y = 454;

@@ -3,7 +3,8 @@
 // things from the arc (every word from src/data.js, nothing invented), each one opening its story. Beside it, his
 // character sheet, his shadow clone to talk to (api/clone, or the scripted answers when the AI is off) and what he
 // pushed to GitHub lately (api/github).
-import { profile, moves, dojos, awards, episodes } from '../data.js';
+import { profile, awards, episodes } from '../data.js';
+import { moves, dojos } from './wdata.js';
 import { scriptedReply } from '../clone-script.js';
 import { KINDS } from '../registry.js';
 import { loadFeed } from './feed.js';
