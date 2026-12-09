@@ -250,7 +250,7 @@ export async function buildLand(scene, { mobile, sunDir }) {
       // with a little grain, so the slope melts into the rock and only the thin carved line is left
       const out = 1 - ss(0.02, 0.5, A[i]);
       if (out > 0) {
-        const g = 228 + ((i * 2654435761) >>> 24) % 18 - 9;
+        const g = 192 + ((i * 2654435761) >>> 24) % 18 - 9;
         d[i * 4] += (g - d[i * 4]) * out; d[i * 4 + 1] += (g - 8 - d[i * 4 + 1]) * out; d[i * 4 + 2] += (g - 16 - d[i * 4 + 2]) * out;
       }
       const line = ss(0.06, 0.32, grown[i]) * (1 - ss(0.5, 0.9, A[i])) * 0.72;
@@ -262,7 +262,9 @@ export async function buildLand(scene, { mobile, sunDir }) {
     skin.colorSpace = THREE.SRGBColorSpace;
     skin.anisotropy = 4;
     const sample = (arr, u, v) => arr[Math.min(H - 1, Math.max(0, Math.round((1 - v) * (H - 1)))) * W + Math.min(W - 1, Math.max(0, Math.round(u * (W - 1))))];
-    const depth = (u, v) => { const b = sample(bust, u, v), a = sample(A, u, v); return b * b * CD + a * sample(rel, u, v) * 5 - (1 - ss(0.04, 0.3, sample(grown, u, v))) * 7; }; // just past the outline the plane drops into the rock, evenly all round, so the cliff meets the line
+    // the bust rises from nothing at the silhouette (no step, so no wall that shows from one side), and well beyond
+    // the outline the plane sinks gently under the rock
+    const depth = (u, v) => { const b = sample(bust, u, v), k = ss(0.45, 1, b); return k * k * CD + k * sample(rel, u, v) * 4 - (1 - ss(0.14, 0.42, b)) * 5; };
     const geo = new THREE.PlaneGeometry(CW, CW, CS, CS);
     const p = geo.attributes.position, uv = geo.attributes.uv;
     const col = new Float32Array(p.count * 3), rockC = new THREE.Color(0xa88470), c2 = new THREE.Color(), white = new THREE.Color(0xf4ebe4); // (a touch of stone over the photograph's warmth)
