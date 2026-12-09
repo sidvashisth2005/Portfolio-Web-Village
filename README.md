@@ -31,7 +31,7 @@ Zero-dependency Vercel functions. Each one switches off cleanly when its key is 
 
 | Endpoint | What it does |
 | --- | --- |
-| `POST /api/clone` | 影分身 shadow clone: streams Claude replies as Siddhant, grounded only in `src/data.js` and the résumé |
+| `POST /api/clone` | 影分身 shadow clone: streams Claude replies as Siddhant, grounded only in `content/site.json` and the résumé |
 | `POST /api/scout` | スカウター Scouter: paste a job description, get an honest fit score (shown as a power level), matches, gaps and a pitch |
 | `POST /api/contact` | 巻物 Send a scroll: validation, honeypot, timing check, Claude spam/priority triage, Redis copy, Resend email, optional Discord/Slack ping |
 | `GET/POST /api/power` | 戦闘力 power level: unique daily visitors, live "watching now", hold-to-charge ki, résumé downloads |
@@ -184,13 +184,51 @@ All text uses nine size roles defined as CSS variables in `src/styles.css` (`--f
 `--fs-stat`, `--fs-h3`, `--fs-lead`, `--fs-body`, `--fs-label`, `--fs-meta`, plus decorative background type).
 Use a role instead of a new pixel size. Nothing goes below 13 px on desktop or 12 px on phones.
 
-## Edit content
+## Edit content: the admin panel (道場)
 
-- **Text, projects, stats, experience, awards, podcast episodes:** `src/data.js`
-- **Headline copy and section headings:** `index.html`
-- **Photos:** `public/img/gallery/` (the order in `src/data.js` decides what orbits and spirals)
-- **Résumé:** replace `public/resume.pdf`
-- **Podcast clip:** `public/media/podcast-ep01.mp3`
+Everything on the site (text, numbers, projects, experience, photos, section order, colours, SEO, the 3D world's
+texts) lives in one file, `content/site.json`. You edit it from the admin panel, not by hand.
+
+**Open it.** The panel is hidden; nothing on the site links to it. Use any of these:
+- Go to `/admin` directly.
+- Type `admin` anywhere on the site.
+- Press and hold the © line in the footer for 2 seconds.
+
+**One-time setup.** In Vercel, open Project → Settings → Environment Variables, add these, then redeploy:
+
+| Variable | What it is |
+|---|---|
+| `ADMIN_PASSWORD` | Your login password (12+ characters). Changing it signs every browser out. |
+| `ADMIN_GITHUB_TOKEN` | A GitHub fine-grained token for this repository only, with **Contents: Read and write** and **Deployments: Read**. |
+| `ADMIN_SECRET` | Optional extra key for signing sessions. |
+
+Until both required variables are set, `/admin` shows a setup checklist and the site works as before.
+
+**How it works.**
+1. Edit cards LinkedIn-style: ✎ opens a drawer.
+   - Lists: drag to reorder, duplicate, or delete with undo.
+   - Photos: shrunk to WebP in the browser before upload.
+2. The right-hand pane shows the real site (2D or 3D, desktop or phone) with your unsaved changes, live.
+3. **Publish** checks your changes, then commits `content/site.json` and any new photos to `main` in a single
+   commit.
+   - Vercel rebuilds, and the tracker shows Committed → Building → Live in about a minute.
+   - The 2D site, the 3D world, the AI clone and SEO all update from that one commit.
+4. **History** lists every published version. Restore one, or open it in the editor.
+5. **Inbox** shows contact messages.
+6. Unpublished work is kept in the browser, so a closed tab loses nothing.
+7. After you sign in, the site shows you a small ✎ button that jumps to the matching admin card.
+
+**Shortcuts.** Ctrl+S publishes, Ctrl+Z undoes, Esc closes.
+
+**Limits.** The 3D world's buildings and camera path are code; it shows the first 6 stats, 4 projects,
+4 experience stages and 10 photos. The theme colours don't recolour the WebGL backgrounds.
+
+**Locally.** Run `npm run dev` with `ADMIN_PASSWORD` set and no GitHub token, and the admin writes
+`content/site.json` and `public/uploads/` on your machine.
+
+**About the inspect lock.** The site blocks the devtools shortcuts, right-click and image dragging. That only deters
+people: any browser can still open devtools from its menu. Nothing secret is ever in the page. The password and the
+GitHub token live only on the server.
 
 ## What's inside
 

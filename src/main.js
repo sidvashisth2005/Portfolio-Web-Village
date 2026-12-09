@@ -1,13 +1,14 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { gallery, moves } from './data.js';
+import { gallery, moves, profile, site, PREVIEW } from './data.js';
 import { contentHTML, moveInfoHTML, NUMERALS } from './content.js';
 import { hasWebGL, isMobile } from './env.js';
 import { rollify, stripReveal, magnetic } from './ui/textfx.js';
 import { initPodcast } from './ui/podcast.js';
 import { createLoader } from './ui/loader.js';
 import { initServices } from './ui/services.js';
+import { secretDoor } from './ui/guard.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -35,7 +36,7 @@ const GL_IMG = (src) => src.replace('img/gallery/', 'img/gallery/gl/');
 // Prerendered into index.html at build time; filled here only if a container is still empty (dev).
 function renderContent() {
   Object.entries(contentHTML()).forEach(([id, html]) => { const el = $(`#${id}`); if (el && !el.childElementCount) el.innerHTML = html; });
-  $('#lvl-stage').dataset.numerals = NUMERALS.join('');
+  const st = $('#lvl-stage'); if (st) st.dataset.numerals = NUMERALS.join(',');
 }
 
 function setMoveInfo(i) {
@@ -80,6 +81,8 @@ window.addEventListener('beforeunload', () => window.scrollTo(0, 0));
 
 async function boot() {
   await yieldNow();
+  // the admin's preview frame: rearrange and refill the page from the unsaved draft first
+  if (PREVIEW) (await import('./preview.js')).previewDOM();
   renderContent();
   $$('.menu__label').forEach((el) => {
     const t = el.textContent;
@@ -158,7 +161,7 @@ function enhance() {
     await build('orbit', async () => G.createOrbit($('#orbit-canvas'), await orbitTextures(), S.orbit));
     // The scenes further down build when you get within a couple of screens of them.
     const later = {
-      '.duality': () => build('duality', () => G.createDuality($('#duality-canvas'), ['STRATEGIST', 'BUILDER'], S.duality)),
+      '.duality': () => build('duality', () => G.createDuality($('#duality-canvas'), (site.duality?.words || ['Strategist', 'Builder']).map((w) => String(w).toUpperCase()), S.duality)),
       '.moves': () => build('moves', async () => G.createMoves($('#moves-canvas'), moves, await Promise.all(moves.map((m) => loadImage(m.image))), S.moves)),
       '.vortex': () => build('vortex', async () => G.createVortex($('#vortex-canvas'), await orbitTextures(), await G.loadTexture('img/dealwithit.webp'), S.vortex)),
     };
@@ -170,7 +173,8 @@ function enhance() {
       const key = Object.keys(later).find((sel) => en.target.matches(sel));
       later[key]();
     }), { rootMargin: '220% 0px 220% 0px' });
-    Object.keys(later).forEach((sel) => io.observe($(sel)));
+    // (a section hidden in the admin isn't on the page, so its scene is never built)
+    Object.keys(later).forEach((sel) => { if ($(sel)) io.observe($(sel)); else delete later[sel]; });
     for (const make of Object.values(later)) { await new Promise((r) => idle(r, 1200)); await make(); }
   })();
 }
@@ -248,7 +252,7 @@ async function start(loader) {
   const vio = new IntersectionObserver((entries) => entries.forEach((en) => {
     Object.entries(watch).forEach(([k, sel]) => { if (en.target === $(sel)) { if (en.isIntersecting) visible.add(k); else visible.delete(k); } });
   }), { rootMargin: '50px 0px' });
-  new Set(Object.values(watch)).forEach((sel) => vio.observe($(sel)));
+  new Set(Object.values(watch)).forEach((sel) => { if ($(sel)) vio.observe($(sel)); });
   let frames = 0, last = performance.now(), fps = 0;
   gsap.ticker.add((time) => {
     gl.bg?.render(time);
@@ -289,7 +293,7 @@ async function setupScroll({ scrollTo }) {
 
   await yieldNow();
   // ABOUT: lanyards swing with scroll, headline words rise, spots open on hover / tap / focus
-  if (!reduce) {
+  if (!reduce && $('#about')) {
     gsap.timeline({ scrollTrigger: { trigger: '#about', start: 'top 85%', end: 'bottom 15%', scrub: 1 } })
       .fromTo(['#lanyard-left', '#lanyard-right'], { y: -260, rotate: (i) => (i ? 14 : -14) }, { y: 0, rotate: 0, ease: 'power2.out', duration: 0.4 })
       .to('#lanyard-left', { rotate: 8, duration: 0.3 }, 0.4).to('#lanyard-right', { rotate: -10, duration: 0.3 }, 0.4)
@@ -324,7 +328,7 @@ async function setupScroll({ scrollTo }) {
       autoSpot = best;
       if (best < 0) spots.forEach(closeSpot); else openSpot(spots[best]);
     };
-    ScrollTrigger.create({ trigger: '.spot-head', start: 'top bottom', end: 'bottom top', onUpdate: pick, onLeave: () => { autoSpot = -1; spots.forEach(closeSpot); }, onLeaveBack: () => { autoSpot = -1; spots.forEach(closeSpot); } });
+    if (spots.length) ScrollTrigger.create({ trigger: '.spot-head', start: 'top bottom', end: 'bottom top', onUpdate: pick, onLeave: () => { autoSpot = -1; spots.forEach(closeSpot); }, onLeaveBack: () => { autoSpot = -1; spots.forEach(closeSpot); } });
   }
   spots.forEach((s) => {
     s.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && openSpot(s));
@@ -343,7 +347,7 @@ async function setupScroll({ scrollTo }) {
     dual.classList.toggle('show-a', !b && warped);
     dual.classList.toggle('show-b', b);
   };
-  if (webgl && !reduce) {
+  if (!dual) { /* hidden */ } else if (webgl && !reduce) {
     dualST = ScrollTrigger.create({
       trigger: '#duality', pinSpacer: '#sp-duality', start: 'top top', end: () => `+=${mobile ? 1300 : 1700}`, pin: true, anticipatePin: 1, invalidateOnRefresh: true,
       onUpdate: (self) => {
@@ -387,7 +391,7 @@ async function setupScroll({ scrollTo }) {
     card.querySelector('.tcard__num').innerHTML = `${v.toLocaleString('en-IN')}<small>${suffix}</small>`;
     card.querySelector('.tcard__meter i').style.width = `${+card.dataset.bar * 100 * Math.min(1, Math.max(0, (p - 0.5) / 0.5))}%`;
   };
-  if (!reduce) {
+  if (!cardsEls.length) { /* hidden */ } else if (!reduce) {
     const track = $('#stats-track');
     const last = cardsEls[cardsEls.length - 1];
     const dist = () => last.offsetLeft + last.offsetWidth / 2 - window.innerWidth / 2;
@@ -438,7 +442,7 @@ async function setupScroll({ scrollTo }) {
   let active = 0;
   const n = moves.length;
   let movesST = null;
-  if (!reduce) {
+  if (!reduce && $('#moves') && n > 1) {
     movesST = ScrollTrigger.create({
       trigger: '#moves', pinSpacer: '#sp-moves', start: 'top top', end: () => `+=${(mobile ? 700 : 950) * (n - 1)}`, pin: true, anticipatePin: 1, scrub: true, invalidateOnRefresh: true,
       onUpdate: (self) => {
@@ -458,13 +462,17 @@ async function setupScroll({ scrollTo }) {
 
   await yieldNow();
   // TRAINING: the level-up screen pins here (created in page order so later pins measure correctly)
-  setupLevel(scrollTo);
+  if ($('#lvl') && document.querySelector('.lvl__card')) setupLevel(scrollTo);
   $$('.award, .quests li').forEach((el) => gsap.from(el, { y: 40, autoAlpha: 0, duration: 0.8, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 90%' } }));
 
   await yieldNow();
   // VORTEX: pinned spiral, header lifts away, counter climbs
   const counter = $('#vortex-count');
-  if (!reduce) {
+  // the closing card lays itself over the podcast when the podcast is the last section before it
+  const pull = () => document.querySelectorAll('.stack-pull').forEach((el) => (el.style.marginTop = !reduce && $('#main').lastElementChild?.id === 'sp-onair' ? `${-window.innerHeight}px` : '0px'));
+  pull();
+  ScrollTrigger.addEventListener('refreshInit', pull);
+  if (!reduce && $('#flashbacks')) {
     // The spiral in three acts: it gathers behind the title as the section arrives, turns through the archive, then
     // ends: the whole helix rises away and Siddhant, left alone in the middle, steps forward out of it. Only then
     // does the pin let go and the podcast follow on below, in the page's own flow (nothing slides over the spiral).
@@ -473,10 +481,6 @@ async function setupScroll({ scrollTo }) {
     const END = mobile ? 800 : 1100; // the ending
     const cl = gsap.utils.clamp(0, 1);
     const gather = () => { S.vortex.vis = Math.max(enter * 0.55, inPin); };
-    // the closing card still lays itself over the podcast (see the pull before the footer)
-    const pull = () => $$('.stack-pull').forEach((el) => (el.style.marginTop = `${-window.innerHeight}px`));
-    pull();
-    ScrollTrigger.addEventListener('refreshInit', pull);
     S.vortex.vis = 0;
     ScrollTrigger.create({
       trigger: '#sp-flashbacks', start: 'top 45%', end: 'top top', invalidateOnRefresh: true,
@@ -500,12 +504,12 @@ async function setupScroll({ scrollTo }) {
       },
     });
     gsap.fromTo('#vortex-head > *', { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, ease: 'none', immediateRender: false, scrollTrigger: { trigger: '#sp-flashbacks', start: 'top 35%', end: 'top top', scrub: 0.4 } });
-  } else if (webgl) S.vortex.progress = 0.3;
+  } else if (webgl && $('#flashbacks')) S.vortex.progress = 0.3;
 
   await yieldNow();
   // ON AIR: the corner cut-outs, the title and the player come in while the section scrolls up into view (so there's
   // never an empty frame or a shrunken card on the way in), then the section holds while you read or press play
-  if (!reduce) {
+  if (!reduce && $('#onair')) {
     gsap.timeline({ scrollTrigger: { trigger: '#onair', start: 'top bottom', end: 'top 35%', scrub: 0.4, invalidateOnRefresh: true } })
       .fromTo('#corner-l', { xPercent: -45, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: 0.5, ease: 'power3.out' }, 0.1)
       .fromTo('#corner-r', { xPercent: 45, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: 0.5, ease: 'power3.out' }, 0.1)
@@ -516,6 +520,11 @@ async function setupScroll({ scrollTo }) {
     gsap.fromTo('#onair .onair__sticky', { opacity: 1, scale: 1 }, { opacity: 0.3, scale: 0.94, ease: 'none', immediateRender: false,
       scrollTrigger: { trigger: '#contact', start: 'top bottom', end: 'top top', scrub: true, invalidateOnRefresh: true } });
   }
+
+  // CUSTOM BLOCKS (added in the admin): the card rises in as it arrives
+  if (!reduce) document.querySelectorAll('[data-cblock]').forEach((el) => gsap.from(el.querySelectorAll('.cblock__txt > *, .cblock__fig'), { y: 50, autoAlpha: 0, duration: 0.9, stagger: 0.08, ease: 'expo.out', scrollTrigger: { trigger: el, start: 'top 75%' } }));
+  // sections can be reordered in the admin: measure the pins in page order, whatever order they were made in
+  ScrollTrigger.sort();
 
   await yieldNow();
   // FOOTER: strip reveals, character rises, header logo steps aside
@@ -560,7 +569,7 @@ async function setupScroll({ scrollTo }) {
 // two on screen at once), the stage number and the skills it used beside it, and a track of all four below.
 function setupLevel(scrollTo) {
   const cards = $$('.lvl__card'), trackBtns = $$('#lvl-track button'), sets = $$('.lvl__skills');
-  const numerals = [...$('#lvl-stage').dataset.numerals];
+  const numerals = $('#lvl-stage').dataset.numerals.split(',');
   const n = cards.length;
   const num = $('#lvl-num'), kanji = $('#lvl-kanji');
   let cur = -1;
@@ -656,9 +665,25 @@ function setupMisc() {
   // Copy email
   const copyBtn = $('#copy-mail'), copyState = $('#copy-state');
   copyBtn.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText('siddhantvashisth05@gmail.com'); copyState.textContent = 'Copied'; } catch { copyState.textContent = 'Select it'; }
+    try { await navigator.clipboard.writeText(profile.email); copyState.textContent = 'Copied'; } catch { copyState.textContent = 'Select it'; }
     setTimeout(() => (copyState.textContent = 'Copy'), 2000);
   });
+
+  // Signed in to the admin in this browser: a ✎ button that opens the editor at the section you're looking at
+  let isAdmin = false;
+  try { isAdmin = localStorage.getItem('sv-admin') === '1'; } catch { /* storage blocked */ }
+  if (isAdmin && !PREVIEW) {
+    const fab = document.createElement('a');
+    fab.className = 'edit-fab'; fab.href = 'admin'; fab.innerHTML = '<span aria-hidden="true">✎</span> Edit site';
+    const AREA = { top: 'intro', about: 'about', duality: 'sides', numbers: 'stats', moves: 'projects', training: 'experience', lvl: 'experience', flashbacks: 'gallery', onair: 'podcast', contact: 'footer' };
+    fab.addEventListener('click', () => {
+      const mid = window.innerHeight / 2;
+      const sec = [...document.querySelectorAll('#main > [id], #main > .pin-spacer > [id], #contact')].find((el) => { const r = el.getBoundingClientRect(); return r.top <= mid && r.bottom >= mid; });
+      const id = sec?.id || 'top';
+      fab.href = `admin#${id.startsWith('cb-') ? 'layout' : AREA[id] || 'intro'}`;
+    });
+    document.body.append(fab);
+  }
 
   // Magnetic buttons
   if (!reduce && window.matchMedia('(hover: hover)').matches) $$('.magnetic').forEach((el) => magnetic(el));
@@ -762,7 +787,8 @@ function setupMisc() {
     }
   });
 
-  console.log('%c SV %c Built with Three.js, GSAP, Lenis and custom GLSL. Press J for judge mode. Try the Konami code. ', 'background:#E0182D;color:#fff;font-weight:700;padding:4px 6px', 'color:#E0182D');
+  // the hidden way into the admin panel
+  secretDoor();
 }
 
 /* ---------------- Tick ladders for the Two sides section ---------------- */

@@ -24,7 +24,12 @@ import { panelsHTML, wirePanels, PHOTO_SHOTS } from './panels.js';
 import { guard } from '../ui/guard.js';
 import { initScroll } from './scroll.js';
 import { createAmbience } from './ambience.js';
-import { stats, moves, dojos, gallery } from '../data.js';
+import { stats, moves, dojos, gallery } from './wdata.js';
+import { site, PREVIEW } from '../data.js';
+import { bindDOM } from '../bind.js';
+
+// the admin's preview frame: the page's own copy from the unsaved draft
+if (PREVIEW) { bindDOM(site); document.documentElement.classList.add('is-preview'); }
 
 guard();
 const $ = (s) => document.querySelector(s);

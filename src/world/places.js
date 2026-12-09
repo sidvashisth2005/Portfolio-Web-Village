@@ -3,7 +3,7 @@ import { rng, Bins, box, cyl, place, paint, gableRoof, gableEnd, roofTiles } fro
 import { toon, triToon, glow, textTexture } from './toon.js';
 import { plaster, wood, stone } from './textures.js';
 import { LAYOUT, placeAt } from './land.js';
-import { stats, moves, dojos, gallery } from '../data.js';
+import { stats, moves, dojos, gallery } from './wdata.js';
 
 // The rest of the journey, each section of the portfolio as a place in the village:
 //   shrine    · Two sides (Strategist / Builder) on boards beside a path of vermilion torii, battle stats on ema plaques
