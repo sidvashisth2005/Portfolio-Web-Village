@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { gallery, moves, profile, site, PREVIEW } from './data.js';
+import { gallery, moves, profile, site, PREVIEW, LIVE } from './data.js';
 import { contentHTML, moveInfoHTML, NUMERALS } from './content.js';
 import { hasWebGL, isMobile } from './env.js';
 import { rollify, stripReveal, magnetic } from './ui/textfx.js';
@@ -82,7 +82,7 @@ window.addEventListener('beforeunload', () => window.scrollTo(0, 0));
 async function boot() {
   await yieldNow();
   // the admin's preview frame: rearrange and refill the page from the unsaved draft first
-  if (PREVIEW) (await import('./preview.js')).previewDOM();
+  if (PREVIEW || LIVE.on) (await import('./preview.js')).previewDOM(PREVIEW);
   renderContent();
   $$('.menu__label').forEach((el) => {
     const t = el.textContent;

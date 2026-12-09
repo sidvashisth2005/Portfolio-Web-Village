@@ -3,6 +3,7 @@
 import './fonts.css';
 import './styles.css';
 import { guard } from './ui/guard.js';
+import { fetchLive } from './live.js';
 
 guard();
 
@@ -50,4 +51,10 @@ if (vb) {
     addEventListener('scroll', away, { passive: true });
   }
 }
-requestAnimationFrame(() => setTimeout(() => import('./main.js'), 0));
+// a publish the deployed build doesn't have yet is fetched alongside, and applied before the app starts (live.js)
+const live = fetchLive();
+requestAnimationFrame(() => setTimeout(async () => {
+  const l = await live;
+  if (l) (await import('./data.js')).applyLive(l);
+  import('./main.js');
+}, 0));

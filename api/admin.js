@@ -19,6 +19,7 @@ import { redis } from './_lib/redis.js';
 import { validate, assetsIn } from '../src/schema.js';
 
 const SITE = 'content/site.json';
+const ASSET_TYPES = { webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', avif: 'image/avif', pdf: 'application/pdf', mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav' };
 const MAX_UPLOAD = 4 * 1024 * 1024;
 const MAX_JSON = 600_000;
 const TYPES = {
@@ -42,6 +43,26 @@ const version = (text) => createHash('sha1').update(text).digest('hex').slice(0,
 export async function GET(req) {
   const a = new URL(req.url).searchParams.get('a');
   if (a === 'me') return json({ ok: true, signedIn: signedIn(req), setup: setup() }, 200, { 'X-Robots-Tag': 'noindex' });
+  // public: the content as published, for the pages to pick up a publish before the rebuild lands (src/live.js)
+  if (a === 'live') {
+    if (adminEnv.local || !adminEnv.token) return new Response(null, { status: 204, headers: { 'Cache-Control': 'public, s-maxage=60' } });
+    try {
+      const text = await repo.liveText(SITE);
+      return json({ ok: true, base: version(text), site: JSON.parse(text) }, 200, { 'Cache-Control': 'public, max-age=0, s-maxage=5, stale-while-revalidate=10' });
+    } catch { return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } }); }
+  }
+  // public: a just-uploaded file, served from the repository until the rebuild serves it as a static file
+  // (vercel.json sends /uploads/* here only when no such file is deployed yet)
+  if (a === 'asset') {
+    const name = new URL(req.url).searchParams.get('p') || '';
+    const ext = (name.match(/^[a-z0-9-]{1,60}\.([a-z0-9]{2,4})$/) || [])[1];
+    const type = ext && ASSET_TYPES[ext];
+    if (!type || adminEnv.local || !adminEnv.token) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+    try {
+      const buf = await repo.rawFile(`public/uploads/${name}`);
+      return new Response(buf, { headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' } });
+    } catch { return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'public, s-maxage=5' } }); }
+  }
   if (!signedIn(req)) return fail(401, 'Sign in again');
   try {
     if (a === 'load') {

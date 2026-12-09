@@ -76,7 +76,7 @@ export const SECTIONS = [
       ['Section', [['sections.numbers.kicker', 'Label', 'text'], ['sections.numbers.title', 'Title', 'area', { rich: true, hint: '{stats} becomes the number of cards in words (Six).' }], ['sections.numbers.hint', 'Hint', 'text'], ['sections.numbers.secret', 'Secret-card hint', 'text'], ['sections.numbers.band', 'Background band', 'text']]],
     ],
     list: {
-      path: 'stats', label: 'Cards', slots: 6, title: (s) => `${s.from !== undefined && s.from !== '' && s.from !== null ? `${s.from}→` : ''}${s.value}${s.suffix || ''} · ${s.label || ''}`,
+      path: 'stats', label: 'Cards', in3d: true, title: (s) => `${s.from !== undefined && s.from !== '' && s.from !== null ? `${s.from}→` : ''}${s.value}${s.suffix || ''} · ${s.label || ''}`,
       item: [
         ['value', 'Number', 'num'], ['from', 'Counts down from (optional)', 'num', { hint: 'Leave empty to count up from 0.' }], ['suffix', 'After the number (%, +)', 'text'],
         ['label', 'What it means', 'area'], ['kanji', 'Kanji', 'text'], ['meaning', 'Kanji meaning', 'text'], ['type', 'Type', 'text'],
@@ -90,7 +90,7 @@ export const SECTIONS = [
     key: 'projects', kj: '技', title: 'Projects', desc: 'Special moves: each project, its photo, numbers and links.',
     groups: [['Section', [['sections.moves.kicker', 'Label', 'text'], ['sections.moves.title', 'Title', 'area', { rich: true }]]]],
     list: {
-      path: 'moves', label: 'Projects', slots: 4, title: (m) => m.title,
+      path: 'moves', label: 'Projects', in3d: true, title: (m) => m.title,
       item: [
         ['title', 'Title', 'text'], ['label', 'Short name (tab)', 'text'], ['category', 'Category', 'text'],
         ['image', 'Photo', 'img'], ['big', 'Big number', 'text'], ['bigLabel', 'What the number means', 'text'], ['award', 'Award (optional)', 'text'],
@@ -104,7 +104,7 @@ export const SECTIONS = [
     key: 'experience', kj: '修', title: 'Experience', desc: 'Internships and roles, newest first.',
     groups: [['Section', [['sections.training.kicker', 'Label', 'text'], ['sections.training.title', 'Title', 'area', { rich: true, hint: '{stages} becomes the number of stages in words (Four).' }], ['sections.training.skills', 'Skills label', 'text']]]],
     list: {
-      path: 'dojos', label: 'Roles (newest first)', slots: 4, title: (d) => `${d.short || d.company} · ${d.period || ''}`,
+      path: 'dojos', label: 'Roles (newest first)', in3d: true, title: (d) => `${d.short || d.company} · ${d.period || ''}`,
       item: [
         ['company', 'Company', 'text'], ['name', 'Display name (optional)', 'text'], ['short', 'Short name (track)', 'text'],
         ['role', 'Role', 'text'], ['where', 'Where', 'text'], ['period', 'Period (ends with the year)', 'text'],
@@ -134,7 +134,7 @@ export const SECTIONS = [
   {
     key: 'gallery', kj: '写', title: 'Photos', desc: 'The flashback spiral, the photo orbit and the village’s photo grove.',
     groups: [['Section', [['sections.flashbacks.title', 'Title', 'text', { rich: true }], ['sections.flashbacks.quote', 'Quote', 'text'], ['sections.flashbacks.counter', 'Counter end', 'text'], ['sections.flashbacks.note', 'Note', 'text', { hint: '{#photos} becomes the number of photos.' }], ['world.flashbacks.title', '3D: title', 'text'], ['world.flashbacks.lede', '3D: line', 'text']]]],
-    list: { path: 'gallery', label: 'Photos', slots: 10, grid: true, multi: 'src', title: (g) => g.caption, item: [['src', 'Photo', 'img', { max: 1600 }], ['caption', 'Caption', 'text']], add: () => ({ src: '', caption: '' }) },
+    list: { path: 'gallery', label: 'Photos', grove: true, grid: true, multi: 'src', title: (g) => g.caption, item: [['src', 'Photo', 'img', { max: 1600 }], ['caption', 'Caption', 'text']], add: () => ({ src: '', caption: '' }) },
   },
   {
     key: 'podcast', kj: '放', title: 'Podcast', desc: 'The On air section: title, clip and episodes.',

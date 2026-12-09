@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Readable } from 'node:stream';
+import { createHash } from 'node:crypto';
 
 // Absolute URLs for canonical + Open Graph tags. On Vercel this resolves to the production domain;
 // set VITE_SITE_URL to override (e.g. a custom domain).
@@ -126,6 +127,7 @@ export default defineConfig(({ mode }) => {
   return {
     base: './',
     build: { chunkSizeWarningLimit: 800 },
+    define: { __SITE_BASE__: JSON.stringify(createHash('sha1').update(readFileSync(resolve('content/site.json'), 'utf8')).digest('hex').slice(0, 12)) },
     plugins: [prerender(), vercelApi(), seoFiles(), prefetchScenes(), inlineCss()],
   };
 });

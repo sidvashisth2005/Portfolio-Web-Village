@@ -5,7 +5,7 @@ import { bindDOM } from './bind.js';
 import { BLOCKS, layoutOrder, customBlockHTML, contentHTML, NUMERALS } from './content.js';
 import { themeCSS } from './theme.js';
 
-export function previewDOM() {
+export function previewDOM(preview = true) {
   const main = document.getElementById('main');
   if (main) {
     // keep every section aside, then put back the ones that show, in order
@@ -45,5 +45,5 @@ export function previewDOM() {
   bindDOM(site);
   document.getElementById('sv-theme')?.remove();
   document.head.insertAdjacentHTML('beforeend', themeCSS(site.theme));
-  document.documentElement.classList.add('is-preview');
+  if (preview) document.documentElement.classList.add('is-preview');
 }

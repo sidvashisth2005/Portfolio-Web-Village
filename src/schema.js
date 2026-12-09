@@ -2,8 +2,10 @@
 // checks it again before it commits anything (it never trusts the browser). Plain text everywhere: the pages escape
 // it, so a field can't carry markup or scripts; *word* is the only formatting (the accent colour).
 
-export const MIN = { stats: 6, moves: 4, dojos: 4, gallery: 10 }; // the 3D village has this many places for each
-export const MAX = { stats: 12, moves: 10, dojos: 10, gallery: 60, awards: 20, leadership: 20, episodes: 20, linkedinPosts: 12, customBlocks: 10, education: 6 };
+export const MIN = { stats: 2, moves: 1, dojos: 1, gallery: 6 };
+// the 3D village shows every stat, project and role, and the photos marked for its grove, up to these
+export const CAP3D = { stats: 10, moves: 8, dojos: 8, grove: 16 };
+export const MAX = { stats: 10, moves: 8, dojos: 8, gallery: 60, awards: 20, leadership: 20, episodes: 20, linkedinPosts: 12, customBlocks: 10, education: 6 };
 export const SECTIONS = ['about', 'duality', 'numbers', 'moves', 'training', 'flashbacks', 'onair'];
 const CTRL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 // a file the site serves: under img/, media/ or uploads/, or the résumé and OG image at the top
@@ -50,9 +52,10 @@ export function validate(doc) {
     if (v === undefined) continue;
     if (!Array.isArray(v)) { bad(k, 'Must be a list'); continue; }
     if (v.length > n) bad(k, `At most ${n} items`);
-    if (MIN[k] && v.length < MIN[k]) bad(k, `Keep at least ${MIN[k]}: the 3D village has ${MIN[k]} places for these`);
+    if (MIN[k] && v.length < MIN[k]) bad(k, `Keep at least ${MIN[k]}`);
   }
   (doc.gallery || []).forEach((g, i) => { if (!ASSET.test(g?.src || '')) bad(`gallery.${i}.src`, 'Upload a photo'); });
+  if ((doc.gallery || []).filter((g) => g?.grove).length > CAP3D.grove) bad('gallery', `The 3D grove holds ${CAP3D.grove} photos: untick 3D on some`);
   (doc.moves || []).forEach((m, i) => {
     if (!m?.title) bad(`moves.${i}.title`, 'A project needs a title');
     if (m?.image && !ASSET.test(m.image)) bad(`moves.${i}.image`, 'Upload a photo');

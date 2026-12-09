@@ -190,43 +190,53 @@
   "gallery": [
     {
       "src": "img/gallery/01.webp",
-      "caption": "The HackNITR 7.0 trophy"
+      "caption": "The HackNITR 7.0 trophy",
+      "grove": true
     },
     {
       "src": "img/gallery/04.webp",
-      "caption": "Rank 1 · HackNITR 7.0"
+      "caption": "Rank 1 · HackNITR 7.0",
+      "grove": true
     },
     {
       "src": "img/gallery/09.webp",
-      "caption": "At the podium"
+      "caption": "At the podium",
+      "grove": true
     },
     {
       "src": "img/gallery/13.webp",
-      "caption": "HACKSAGON 2025 · final round"
+      "caption": "HACKSAGON 2025 · final round",
+      "grove": true
     },
     {
       "src": "img/gallery/06.webp",
-      "caption": "On stage"
+      "caption": "On stage",
+      "grove": true
     },
     {
       "src": "img/gallery/05.webp",
-      "caption": "Award on stage"
+      "caption": "Award on stage",
+      "grove": true
     },
     {
       "src": "img/gallery/20.webp",
-      "caption": "National seminar · published"
+      "caption": "National seminar · published",
+      "grove": true
     },
     {
       "src": "img/gallery/24.webp",
-      "caption": "The squad"
+      "caption": "The squad",
+      "grove": true
     },
     {
       "src": "img/gallery/08.webp",
-      "caption": "HackNITR certificate"
+      "caption": "HackNITR certificate",
+      "grove": true
     },
     {
       "src": "img/gallery/10.webp",
-      "caption": "Team JUET"
+      "caption": "Team JUET",
+      "grove": true
     },
     {
       "src": "img/gallery/03.webp",

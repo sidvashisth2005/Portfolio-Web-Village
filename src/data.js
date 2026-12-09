@@ -34,3 +34,11 @@ export const PREVIEW = typeof window !== 'undefined' && /[?&]preview=1\b/.test(w
 if (PREVIEW) {
   try { applyDraft(JSON.parse(window.localStorage.getItem('sv-admin-draft') || 'null')); } catch { /* no draft */ }
 }
+
+// a publish that the deployed build doesn't have yet (src/live.js): the entry applies it before the page starts
+export const LIVE = { on: false };
+export function applyLive(live) {
+  if (!live?.site) return;
+  applyDraft(live.site);
+  LIVE.on = true;
+}

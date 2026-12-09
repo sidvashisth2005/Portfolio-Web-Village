@@ -3,7 +3,7 @@ import { rng, Bins, box, cyl, place, paint, gableRoof, gableEnd, roofTiles } fro
 import { toon, triToon, glow, textTexture } from './toon.js';
 import { plaster, wood, stone } from './textures.js';
 import { LAYOUT, placeAt } from './land.js';
-import { stats, moves, dojos, gallery } from './wdata.js';
+import { stats, moves, dojos, gallery, NUM, rack, shelf, arc, ring } from './wdata.js';
 
 // The rest of the journey, each section of the portfolio as a place in the village:
 //   shrine    · Two sides (Strategist / Builder) on boards beside a path of vermilion torii, battle stats on ema plaques
@@ -12,7 +12,6 @@ import { stats, moves, dojos, gallery } from './wdata.js';
 //   memorial  · Flashbacks: a grove of framed photographs round a memorial stone
 //   cliff top · On air from a radio mast and hut, and the summit lookout for the last word
 const VERMILION = 0xd23a22, BLACK = 0x1f1a1c, WOOD = 0x5a3b2a, STONE = 0x8d847c, PAPER = 0xefe4cf;
-const NUM = ['壱', '弐', '参', '肆'];
 const fmt = (n) => n.toLocaleString('en-IN');
 
 // a board with painted text, standing on the ground: draw(ctx, w, h) paints it
@@ -132,7 +131,8 @@ export function buildPlaces(scene, { mobile }) {
       x.fillStyle = '#3a2418'; x.fillText(st.rarity, w / 2, h * 0.9);
     }, 256);
     e.material.transparent = true;
-    e.position.set(rx - 12.5 + i * 5, sy + 6.8 + (i % 2) * 0.25, rz + 0.5);
+    e.position.set(rx + rack.x(i), sy + 6.8 + (i % 2) * 0.25, rz + 0.5);
+    e.scale.setScalar(rack.scale);
     e.rotation.z = (r() - 0.5) * 0.1;
     g.add(e);
     updates.push((t) => { e.rotation.z = Math.sin(t * 1.3 + i) * 0.04; });
@@ -175,10 +175,12 @@ export function buildPlaces(scene, { mobile }) {
       x.fillStyle = '#b8232c'; ink(x, w * 0.2, display, ''); x.fillText(mv.big, w / 2, h * 0.8);
       x.fillStyle = '#5a3b2a'; ink(x, w * 0.055, mono, '500 '); x.fillText(mv.technique.toUpperCase(), w / 2, h * 0.89);
     }, 384);
-    s.position.set(-15 + i * 10, 9.6, -10.6);
+    const sx2 = shelf.x(i), k = shelf.scale;
+    s.position.set(sx2, 9.6, -10.6);
+    s.scale.setScalar(k);
     scrollGroup.add(s);
-    [16.4, 2.8].forEach((y) => { const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 9, 8), toon(0x3a2418)); rod.rotation.z = Math.PI / 2; rod.position.set(-15 + i * 10, y, -10.4); scrollGroup.add(rod); });
-    lights.push(new THREE.Vector3(-15 + i * 10, 18.5, -8).applyMatrix4(LM).toArray());
+    [6.8, -6.8].forEach((dy) => { const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.4 * k, 0.4 * k, 9 * k, 8), toon(0x3a2418)); rod.rotation.z = Math.PI / 2; rod.position.set(sx2, 9.6 + dy * k, -10.4); scrollGroup.add(rod); });
+    if (i < 6) lights.push(new THREE.Vector3(sx2, 18.5, -8).applyMatrix4(LM).toArray());
   });
 
   }
@@ -202,9 +204,9 @@ export function buildPlaces(scene, { mobile }) {
   // four stage stones in an arc, newest on the right, each carved with its stage, place, years and result
   const stages = [...dojos].reverse();
   stages.forEach((d, i) => {
-    const ang = Math.PI * (0.62 + i * 0.25); // arc behind the posts, facing the posts
-    const px = tx + Math.cos(ang) * 22, pz = tz - Math.sin(ang) * 22;
-    bins.add('stone', box(7, 1, 3, 0x7f766e, { at: [px, 0.5, pz] }));
+    const ang = arc.ang(i), k = arc.scale; // arc behind the posts, facing the posts
+    const px = tx + Math.cos(ang) * arc.r, pz = tz - Math.sin(ang) * arc.r;
+    bins.add('stone', box(7 * k, 1, 3, 0x7f766e, { at: [px, 0.5, pz] }));
     const st = board(6, 9, (x, w, h) => {
       x.fillStyle = '#8f877e'; x.fillRect(0, 0, w, h);
       x.fillStyle = 'rgba(0,0,0,.12)'; for (let k = 0; k < 40; k++) x.fillRect(r() * w, r() * h, 2 + r() * 8, 2);
@@ -214,10 +216,11 @@ export function buildPlaces(scene, { mobile }) {
       x.fillStyle = '#3a2418'; ink(x, w * 0.06, mono, '500 '); x.fillText(d.period.toUpperCase(), w / 2, h * 0.62);
       x.fillStyle = '#b8232c'; ink(x, w * 0.24, display, ''); x.fillText(d.metric, w / 2, h * 0.8);
     }, 256);
-    st.position.set(px, 5.5, pz);
+    st.position.set(px, 1 + 4.5 * k, pz);
+    st.scale.setScalar(k);
     st.rotation.y = Math.atan2(tx - px, tz + 10 - pz); // face the posts (turned by hand: lookAt is world-space)
     g.add(st);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(6.4, 9.4, 1.4), toon(0x7f766e));
+    const back = new THREE.Mesh(new THREE.BoxGeometry(6.4 * k, 9.4 * k, 1.4), toon(0x7f766e));
     back.position.copy(st.position); back.quaternion.copy(st.quaternion); back.translateZ(-0.75);
     g.add(back);
   });
@@ -233,13 +236,14 @@ export function buildPlaces(scene, { mobile }) {
   g.add(memStone);
   bins.add('stone', box(14, 1, 8, 0x8d847c, { at: [mx, 0.5, mz - 4] }));
   S.col([mx, mz - 4, 6, 12]);
-  const photos = gallery.slice(0, 10);
+  const photos = gallery;
   photos.forEach((ph, i) => {
-    const n = photos.length, a2 = Math.PI * (1.15 + (i / (n - 1)) * 0.7); // a half ring opening toward the street
-    const fx = mx + Math.cos(a2) * 20, fz = mz - Math.sin(a2) * 20 - 4;
+    const a2 = ring.ang(i); // a half ring opening toward the street
+    const fx = mx + Math.cos(a2) * ring.r, fz = mz - Math.sin(a2) * ring.r - 4;
     const frame = new THREE.Group();
     frame.position.set(fx, 0, fz);
     frame.rotation.y = Math.atan2(mx - fx, mz - 4 - fz); // each photograph faces the stone, and the street beyond it
+    frame.scale.setScalar(ring.scale);
     g.add(frame);
     const pic = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 3.9), new THREE.MeshBasicMaterial({ color: 0x3a3030, fog: true, side: THREE.DoubleSide }));
     pic.position.y = 6.2;
