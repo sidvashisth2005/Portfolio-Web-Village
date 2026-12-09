@@ -1,15 +1,12 @@
 // The HTML layer for the stops beyond the stadium intro: built from the same data as the full site, so the
 // numbers and words match everywhere. Each panel names its stop with data-key; main.js decides when it shows.
 import { awards, leadership, episodes, profile, site } from '../data.js';
-import { stats, moves, dojos, gallery } from './wdata.js';
+import { stats, moves, dojos, gallery, NUM, PHOTO_SHOTS, HALF } from './wdata.js';
 import { word } from '../bind.js';
 
-const NUM = ['壱', '弐', '参', '肆'];
 const W = () => site.world || {};
 const fmt = (n) => n.toLocaleString('en-IN');
 const pad = (n) => String(n).padStart(2, '0');
-// the grove's photographs, three shots along the ring (indices into the ten hung there)
-export const PHOTO_SHOTS = [[0, 1, 2], [3, 4, 5], [6, 7, 8, 9]];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 // the LinkedIn and GitHub marks, drawn inline (24-unit view box)
@@ -41,9 +38,9 @@ export function panelsHTML() {
       <p class="label label--red">戦績 · Battle stats</p>
       <h2 class="w-h2">${word(stats.length)} numbers.</h2>
     </section>
-    ${[0, 3].filter((o) => o < stats.length).map((o, k) => `<section class="w-panel w-panel--low w-card" data-key="stats${k ? 'R' : 'L'}" aria-label="Battle stats ${o + 1} to ${o + 3}">
-      <p class="label label--red">戦績 · Plaques ${o + 1}–${Math.min(o + 3, stats.length)} of ${stats.length}</p>
-      <ul class="w-stats">${stats.slice(o, o + 3).map((st) => `<li><b>${st.from !== undefined ? `${st.from}→` : ''}${fmt(st.value)}${st.suffix}</b><span>${esc(st.label)}</span><em>${st.kanji} ${esc(st.meaning)} · ${esc(st.type)}</em></li>`).join('')}</ul>
+    ${[[0, HALF], [HALF, stats.length]].filter(([o, e]) => e > o).map(([o, e], k) => `<section class="w-panel w-panel--low w-card" data-key="stats${k ? 'R' : 'L'}" aria-label="Battle stats ${o + 1} to ${e}">
+      <p class="label label--red">戦績 · Plaques ${o + 1}–${e} of ${stats.length}</p>
+      <ul class="w-stats">${stats.slice(o, e).map((st) => `<li><b>${st.from !== undefined ? `${st.from}→` : ''}${fmt(st.value)}${st.suffix}</b><span>${esc(st.label)}</span><em>${st.kanji} ${esc(st.meaning)} · ${esc(st.type)}</em></li>`).join('')}</ul>
     </section>`).join('')}
 
     <section class="w-panel w-panel--left w-card" data-key="feed" aria-label="The live board">
@@ -57,7 +54,7 @@ export function panelsHTML() {
     </section>
     <section class="w-panel w-panel--right w-card" data-key="moves" aria-label="Special moves">
       <p class="label label--red">必殺技 · Special moves</p>
-      <h2 class="w-h2">${word(moves.length)} projects.</h2>
+      <h2 class="w-h2">${word(moves.length)} project${moves.length === 1 ? "" : "s"}.</h2>
       <ol class="w-index">${moves.map((m) => `<li><span class="w-kj" aria-hidden="true">${esc(m.kanji)}</span>${esc(m.title)}</li>`).join('')}</ol>
     </section>
     ${moves.map((m, i) => `<section class="w-panel w-panel--right w-card" data-key="scroll${i + 1}" aria-label="${esc(m.title)}">
@@ -71,7 +68,7 @@ export function panelsHTML() {
 
     <section class="w-panel w-panel--right w-card" data-key="training" aria-label="The training arc">
       <p class="label label--red">修行編 · The training arc</p>
-      <h2 class="w-h2">${word(stages.length)} internships.</h2>
+      <h2 class="w-h2">${word(stages.length)} internship${stages.length === 1 ? "" : "s"}.</h2>
       <ol class="w-index">${stages.map((d, i) => `<li><span class="w-kj" aria-hidden="true">${NUM[i]}</span>${esc(d.name || d.company.replace(/ Pvt\. Ltd\./, ''))}</li>`).join('')}</ol>
     </section>
     ${stages.map((d, i) => `<section class="w-panel w-panel--right w-card" data-key="stage${i + 1}" aria-label="${esc(d.company)}">

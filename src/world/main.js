@@ -1,9 +1,6 @@
 // The Arc in 3D: a hidden shinobi village at sunset. One canvas, one camera: scroll carries it along a rail from
 // the great gate, down the main street, past the tower, over the village and into the exam stadium; Free roam
 // hands it to the visitor (WASD + drag). The text is HTML over the world (see world.html).
-import './world.css';
-import '../fonts.css';
-import './fonts.css';
 import * as THREE from 'three';
 import Lenis from 'lenis';
 import { buildLand, heightAt, LAYOUT, FACE_X, FACE_Y, placeAt } from './land.js';
@@ -20,16 +17,17 @@ import { initFounder } from './founder.js';
 import { buildLife } from './life.js';
 import { buildAtmos } from './atmos.js';
 import { duskEnvironment } from './materials.js';
-import { panelsHTML, wirePanels, PHOTO_SHOTS } from './panels.js';
+import { panelsHTML, wirePanels } from './panels.js';
 import { guard } from '../ui/guard.js';
 import { initScroll } from './scroll.js';
 import { createAmbience } from './ambience.js';
-import { stats, moves, dojos, gallery } from './wdata.js';
-import { site, PREVIEW } from '../data.js';
-import { bindDOM } from '../bind.js';
+import { stats, moves, dojos, gallery, NUM, rack, shelf, arc, ring, HALF, PHOTO_SHOTS } from './wdata.js';
+import { site, PREVIEW, LIVE } from '../data.js';
+import { bindDOM, word } from '../bind.js';
 
 // the admin's preview frame: the page's own copy from the unsaved draft
-if (PREVIEW) { bindDOM(site); document.documentElement.classList.add('is-preview'); }
+if (PREVIEW || LIVE.on) bindDOM(site);
+if (PREVIEW) document.documentElement.classList.add('is-preview');
 
 guard();
 const $ = (s) => document.querySelector(s);
@@ -214,14 +212,16 @@ const face = (key, c, n, d, off, camY = c[1], lookY = c[1]) => {
 // the shrine's two boards (see places.js): Strategist with its panel on the right, Builder with its panel on the left
 const board = (k, z) => { const ry = Math.PI / 2 + k * 0.55; return face('shrine', [8, 9.5, z], [Math.sin(ry), Math.cos(ry)], 14, 4 * k, 9.4, 9.3); }; // inside the last torii
 // the training ground's stage stones stand on an arc of radius 22, each turned to face the posts at (0, 10)
+// the middle of a run of plaques on the rack (the rack hangs 4 left of the shrine's axis)
+const rackMid = (from, to) => (rack.x(from) + rack.x(Math.max(from, to - 1))) / 2;
 const stoneShot = (i) => {
-  const ang = Math.PI * (0.62 + i * 0.25), px = Math.cos(ang) * 22, pz = -Math.sin(ang) * 22, l = Math.hypot(px, 10 - pz);
-  return face('training', [px, 5.4, pz], [-px / l, (10 - pz) / l], i === 3 ? 12 : 14, 4.2, 6.2, 5.2);
+  const ang = arc.ang(i), px = Math.cos(ang) * arc.r, pz = -Math.sin(ang) * arc.r, l = Math.hypot(px, 10 - pz), k = arc.scale;
+  return face('training', [px, 1 + 4.4 * k, pz], [-px / l, (10 - pz) / l], (i === arc.n - 1 ? 12 : 14) * (0.4 + 0.6 * k), 4.2 * k, 6.2 * k, 5.2 * k);
 };
 // the grove's photographs hang on a half ring of radius 20 round the stone at (0, -4), each facing it
 const photoShot = (c) => {
-  const a = Math.PI * (1.15 + (c / 9) * 0.7), cx = Math.cos(a) * 20, cz = -Math.sin(a) * 20 - 4;
-  return face('memorial', [cx, 6.2, cz], [-Math.cos(a), Math.sin(a)], 13, 0, 6.4, 4.6);
+  const a = ring.ang(c), cx = Math.cos(a) * ring.r, cz = -Math.sin(a) * ring.r - 4;
+  return face('memorial', [cx, 6.2 * ring.scale, cz], [-Math.cos(a), Math.sin(a)], 13 * (0.5 + 0.5 * ring.scale), 0, 6.4 * ring.scale, 4.6 * ring.scale);
 };
 const START = [
   // the great gate from the road, the portrait scroll on the left
@@ -250,7 +250,7 @@ const STOPS = [
   [...board(1, 13), 'sideA'], [...board(-1, -13), 'sideB'],
   [P('shrine', -6, 3.8, 0), P('shrine', -6, 5.6, -24), 'stats'], // the ema rack, the whole row of plaques in the top half of the view
   // a sideways track along the rack, three plaques at a time
-  [...face('shrine', [-11.5, 6.8, -23.5], [0, 1], 13, 0, 6.6, 4.6), 'statsL'], [...face('shrine', [3.5, 6.8, -23.5], [0, 1], 13, 0, 6.6, 4.6), 'statsR'],
+  [...face('shrine', [rackMid(0, HALF) - 4, 6.8, -23.5], [0, 1], 13, 0, 6.6, 4.6), 'statsL'], [...face('shrine', [rackMid(HALF, stats.length) - 4, 6.8, -23.5], [0, 1], 13, 0, 6.6, 4.6), 'statsR'],
   [PL(70, 8, 34), PL(0, 0, 8), 'toLibrary'], // back over the wall to the library
   // the live board out front: GitHub and LinkedIn
   // (on phones the panel is a sheet over the lower half, so the board sits high in the frame)
@@ -258,10 +258,10 @@ const STOPS = [
     return [PL(bz + nz * d, bx + nx * d, by + (mobile ? 2.5 : 1.2)), PL(bz - nx * off, bx + nz * off, by - (mobile ? 6.5 : 0.4)), 'feed']; })(),
   [PL(8, 17, 10), PL(-10.6, -6, 9), 'moves'], // the four scrolls on the left, the panel on the right
   // walking the wall: each scroll in turn, on the left of the frame
-  ...moves.map((m, i) => [PL(4.4, -15 + i * 10 + 1.5, 9.8), PL(-10.6, -15 + i * 10 + 5.2, 9.2), `scroll${i + 1}`]),
+  ...moves.map((m, i) => [PL(4.4 * (0.4 + 0.6 * shelf.scale), shelf.x(i) + 1.5 * shelf.scale, 9.8), PL(-10.6, shelf.x(i) + 5.2 * shelf.scale, 9.2), `scroll${i + 1}`]),
   [P('training', 45, 50, 48), P('training', -5, 2, -2), 'toTraining'], // the training ground from above
   // round the ring: each stage stone in turn, first to latest
-  ...[0, 1, 2, 3].map((i) => [...stoneShot(i), `stage${i + 1}`]),
+  ...dojos.map((d, i) => [...stoneShot(i), `stage${i + 1}`]),
   [P('training', 26, 16, 36), P('training', -18, 4, -10), 'quests'],
   ...STADIUM,
   [[A.x + 10, 30, A.z + 20], [A.x + 40, 54, A.z - 88], 'awards'], // up to the great banner
@@ -291,15 +291,15 @@ const SHOT = {
   sides: { fov: 44, push: 5, arc: -3, cap: ['二面', 'Two sides', 'Two great boards either side of the path: the strategist and the builder.'] },
   sideA: { fov: 58, push: 3, cap: ['略', 'Side A · The strategist', 'Market research, ROI, go-to-market and the pitch.'] },
   sideB: { fov: 58, push: 3, cap: ['技', 'Side B · The builder', 'Python and adversarial ML, Flutter, ARCore, IoT.'] },
-  stats: { fov: 38, push: 1.2, cap: ['絵馬', 'The plaque rack', 'Six wooden plaques, each one a real number from the arc.'] },
-  statsL: { fov: 40, push: 1.5, cap: ['絵馬', 'Plaques 1 to 3', stats.slice(0, 3).map((x) => `${x.kanji} ${x.meaning}: ${x.type.toLowerCase()}`).join(' · ')] },
-  statsR: { fov: 40, push: 1.5, cap: ['絵馬', 'Plaques 4 to 6', stats.slice(3).map((x) => `${x.kanji} ${x.meaning}: ${x.type.toLowerCase()}`).join(' · ')] },
+  stats: { fov: 38, push: 1.2, cap: ['絵馬', 'The plaque rack', `${word(stats.length)} wooden plaques, each one a real number from the arc.`] },
+  statsL: { fov: 40, push: 1.5, cap: ['絵馬', `Plaques 1 to ${HALF}`, stats.slice(0, HALF).map((x) => `${x.kanji} ${x.meaning}: ${x.type.toLowerCase()}`).join(' · ')] },
+  statsR: { fov: 40, push: 1.5, cap: ['絵馬', `Plaques ${HALF + 1} to ${stats.length}`, stats.slice(HALF).map((x) => `${x.kanji} ${x.meaning}: ${x.type.toLowerCase()}`).join(' · ')] },
   toLibrary: { fov: 48, roll: 2, arc: 4, cap: ['書庫', 'The library', 'Where the village keeps its scrolls.'] },
   feed: { fov: 42, push: 2, cap: ['告', 'The live board', 'GitHub, pulled live on every visit, and LinkedIn beside it.'] },
-  moves: { fov: 38, push: 3, cap: ['巻', 'Four scrolls', 'One scroll for each flagship project. The case files are linked.'] },
-  toTraining: { fov: 46, roll: -2, arc: -5, cap: ['演習場', 'The training ground', 'A ring of posts and four stage stones.'] },
+  moves: { fov: 38, push: 3, cap: ['巻', `${word(moves.length)} scroll${moves.length === 1 ? '' : 's'}`, 'One scroll for each flagship project. The case files are linked.'] },
+  toTraining: { fov: 46, roll: -2, arc: -5, cap: ['演習場', 'The training ground', `A ring of posts and ${word(dojos.length).toLowerCase()} stage stone${dojos.length === 1 ? '' : 's'}.`] },
   ...Object.fromEntries(moves.map((m, i) => [`scroll${i + 1}`, { fov: 44, push: 2, cap: [m.kanji, `Scroll ${i + 1} · ${m.title}`, `${m.category}: ${m.big} ${m.bigLabel}`] }])),
-  ...Object.fromEntries([...dojos].reverse().map((d, i) => [`stage${i + 1}`, { fov: 44, push: 2, cap: [['壱', '弐', '参', '肆'][i], `Stage ${i + 1} · ${d.name || d.short}`, `${d.role}, ${d.period}`] }])),
+  ...Object.fromEntries([...dojos].reverse().map((d, i) => [`stage${i + 1}`, { fov: 44, push: 2, cap: [NUM[i], `Stage ${i + 1} · ${d.name || d.short}`, `${d.role}, ${d.period}`] }])),
   quests: { fov: 42, push: 4, cap: ['外伝', 'Side quests', 'The clubs, fests and teams run off the main path.'] },
   toStadium: { fov: 44, roll: -3, arc: 5, cap: ['闘技場', 'The exam stadium', 'Beyond the forest: HackNITR 7.0, 6,200+ participants from 20+ countries.'] },
   rim: { fov: 52, roll: 3, arc: -6, cap: ['闘技場', 'Over the rim', 'Every figure in the stands is one of the participants.'] },

@@ -11,32 +11,38 @@ import { loadFeed } from './feed.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const LEDE = 'Business strategist and builder. I turn raw market signal into products and pitches across AgriTech, AR and AI.';
-const [lms, ary, tgo, sup] = moves;
-const [research, lead] = dojos;
-const move = (m, kind, tag) => ({ id: m.id, kind, tag, title: m.title, label: `${m.category}${m.award ? ` · ${m.award}` : ''}`, big: m.big, bigLabel: m.bigLabel, text: m.bullets.join('\n\n'), tags: m.tags, url: m.github });
+// the study's shelves keep his own things: picked by id where they have one, so reordering the lists in the admin
+// keeps each on its shelf, and anything removed from the site simply leaves its shelf
+const byId = (id) => moves.find((x) => x?.id === id);
+const lms = byId('livestock'), ary = byId('aroundyou'), tgo = byId('travelgo'), sup = byId('superstore');
+const research = dojos.find((d) => /iiitdm/i.test(`${d.company} ${d.name}`));
+const lead = dojos.find((d) => /trustique/i.test(d.company));
+const move = (m, kind, tag) => m && ({ id: m.id, kind, tag, title: m.title, label: `${m.category}${m.award ? ` · ${m.award}` : ''}`, big: m.big, bigLabel: m.bigLabel, text: (m.bullets || []).join('\n\n'), tags: m.tags, url: m.github });
+const award = (i, o) => awards[i] && { title: awards[i].title, label: awards[i].scope, text: awards[i].desc, ...o };
+const stage = (d, o) => d && { label: `${d.role} · ${d.name || d.short || d.company} · ${d.period}`, big: d.metric, bigLabel: d.metricLabel, text: (d.brief || []).join('\n\n'), ...o };
 // the shelves, in the order they fill (room.js): the alcove first, so the trophy and the signature build are what
 // you see as you come in
 export const THINGS = [
-  { id: 'hacknitr', tag: 'Rank 1 · HackNITR trophy', kind: 'cup', title: awards[0].title, label: awards[0].scope, big: '#1', bigLabel: 'of 6,200+ participants from 20+ countries', text: awards[0].desc },
+  award(0, { id: 'hacknitr', tag: 'Rank 1 · HackNITR trophy', kind: 'cup', big: '#1', bigLabel: 'of 6,200+ participants from 20+ countries' }),
   move(lms, 'blade', 'LiveStock · winning build'),
-  { id: 'stda', tag: 'STDA · my research', kind: 'scroll', title: 'STDA · an adversarial defense', label: `${research.role} · ${research.name} · ${research.period}`, big: research.metric, bigLabel: research.metricLabel, text: research.brief.join('\n\n'), tags: ['Python', 'scikit-learn', 'XGBoost', 'Adversarial ML'] },
-  { id: 'paper', tag: 'Published paper', kind: 'book', title: awards[4].title, label: awards[4].scope, text: awards[4].desc },
+  stage(research, { id: 'stda', tag: 'STDA · my research', kind: 'scroll', title: 'STDA · an adversarial defense', tags: ['Python', 'scikit-learn', 'XGBoost', 'Adversarial ML'] }),
+  award(4, { id: 'paper', tag: 'Published paper', kind: 'book' }),
   move(ary, 'blade', 'ARound You · AR app'),
   move(tgo, 'blade', 'TravelGo · AI travel'),
-  { id: 'hacksagon', tag: 'HACKSAGON runner-up', kind: 'cup', title: awards[1].title, label: awards[1].scope, text: awards[1].desc },
+  award(1, { id: 'hacksagon', tag: 'HACKSAGON runner-up', kind: 'cup' }),
   move(sup, 'box', 'Superstore · consulting'),
   { id: 'onair', tag: 'My podcast', kind: 'lantern', title: 'On Air · the podcast', label: 'Podcast', text: episodes.map((e) => `${e.ep} · ${e.title}`).join('\n') },
-  { id: 'resume', tag: 'My résumé · take it', kind: 'letter', title: 'My résumé', label: 'PDF', text: 'Education, four internships, the projects and the awards, in one file.', url: 'resume.pdf' },
-  { id: 'trustique', tag: 'Team Lead · Trustique', kind: 'plant', title: 'Team Lead at Trustique', label: `${lead.role} · ${lead.period}`, big: lead.metric, bigLabel: lead.metricLabel, text: lead.brief.join('\n\n') },
+  { id: 'resume', tag: 'My résumé · take it', kind: 'letter', title: 'My résumé', label: 'PDF', text: 'Education, internships, the projects and the awards, in one file.', url: profile.resume || 'resume.pdf' },
+  stage(lead, { id: 'trustique', tag: 'Team Lead · Trustique', kind: 'plant', title: 'Team Lead at Trustique', label: lead ? `${lead.role} · ${lead.period}` : '' }),
   { id: 'github', tag: 'My GitHub', kind: 'tag', title: 'GitHub', label: 'Code', text: 'Where the builds live.', url: profile.github },
-];
-// what he is good at, each with the number that proves it (all from src/data.js)
+].filter((t) => t && t.title);
+// what he is good at, each with the number that proves it (all from content/site.json)
 const PROOF = [
-  ['Strategy', sup.big, `${sup.bigLabel} (Superstore)`],
-  ['Building', 'Rank 1', `of 6,200+ at HackNITR 7.0, ${lms.big} ${lms.bigLabel.split(':')[0]}`],
-  ['Research', research.metric, `${research.metricLabel}, STDA at IIITDM`],
-  ['Leading', lead.metric, `${lead.metricLabel} as Team Lead at Trustique`],
-];
+  sup && ['Strategy', sup.big, `${sup.bigLabel} (Superstore)`],
+  lms && ['Building', 'Rank 1', `of 6,200+ at HackNITR 7.0, ${lms.big} ${String(lms.bigLabel || '').split(':')[0]}`],
+  research && ['Research', research.metric, `${research.metricLabel}, STDA at IIITDM`],
+  lead && ['Leading', lead.metric, `${lead.metricLabel} as Team Lead at Trustique`],
+].filter(Boolean);
 export const STUDY = { name: profile.name, crest: '閃', color: 1, motto: LEDE, founder: true };
 
 const CHIPS = ['Why should we hire you?', 'Tell me about HackNITR', 'What did you research at IIITDM?', 'How did you lead teams at 19?'];

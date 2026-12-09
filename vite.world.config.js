@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 // absolute URLs for the canonical and Open Graph tags, as in vite.config.js
 const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
@@ -22,6 +24,7 @@ function prerender() {
 
 export default defineConfig({
   base: './',
+  define: { __SITE_BASE__: JSON.stringify(createHash('sha1').update(readFileSync(resolve('content/site.json'), 'utf8')).digest('hex').slice(0, 12)) },
   plugins: [prerender()],
   publicDir: false,
   build: {

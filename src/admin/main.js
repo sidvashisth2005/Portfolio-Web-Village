@@ -4,7 +4,7 @@ import '../fonts.css';
 import './admin.css';
 import bundled from '../../content/site.json' with { type: 'json' };
 import { SECTIONS, LAYOUT_NAMES, newBlock } from './sections.js';
-import { validate, MIN } from '../schema.js';
+import { validate, MIN, MAX, CAP3D } from '../schema.js';
 import { guard } from '../ui/guard.js';
 
 guard();
@@ -243,7 +243,7 @@ function summary(sec) {
   if (sec.list) {
     const items = get(s, sec.list.path) || [];
     if (sec.list.grid) html += `<div class="ad-thumbs">${items.slice(0, 12).map((g, i) => `<img src="${esc(src(g.src))}" alt="${esc(g.caption)}" loading="lazy" class="${i < (sec.list.slots || 0) ? 'is-3d' : ''}" />`).join('')}${items.length > 12 ? `<span>+${items.length - 12}</span>` : ''}</div>`;
-    else html += `<ul class="ad-items">${items.slice(0, 6).map((it, i) => `<li>${i < (sec.list.slots || 0) ? '<i class="ad-3d" title="Shown in the 3D village">3D</i>' : ''}${esc(String(sec.list.title(it) || '').replace(/\*/g, ''))}</li>`).join('')}${items.length > 6 ? `<li class="ad-muted">and ${items.length - 6} more</li>` : ''}${!items.length ? '<li class="ad-muted">Nothing yet</li>' : ''}</ul>`;
+    else html += `<ul class="ad-items">${items.slice(0, 6).map((it, i) => `<li>${in3d(sec.list, it, i) ? '<i class="ad-3d" title="Shown in the 3D village">3D</i>' : ''}${esc(String(sec.list.title(it) || '').replace(/\*/g, ''))}</li>`).join('')}${items.length > 6 ? `<li class="ad-muted">and ${items.length - 6} more</li>` : ''}${!items.length ? '<li class="ad-muted">Nothing yet</li>' : ''}</ul>`;
   }
   return html;
 }
@@ -275,7 +275,7 @@ function renderCards() {
       </header>
       <div class="ad-sec__b">${summary(sec)}</div>
     </section>`).join('')}
-    <p class="ad-foot ad-muted">Changes save in this browser as you type. Publishing puts them in the site’s code on GitHub; Vercel rebuilds the 2D site, the 3D village and the AI clone in about a minute.</p>`;
+    <p class="ad-foot ad-muted">Changes save in this browser as you type. Publishing puts them in the site’s code on GitHub: visitors see them within seconds, and Vercel rebuilds the pages (for search engines and the AI clone) in about a minute.</p>`;
   box.scrollTop = y;
   loadInbox(); loadHistory();
 }
@@ -289,8 +289,8 @@ function fieldHTML(path, label, type, o = {}) {
   switch (type) {
     case 'area': return `<label class="ad-field"><span>${esc(label)}</span><textarea id="${id}" data-path="${path}" rows="3"${count}>${esc(v)}</textarea>${hint}</label>`;
     case 'lines': return `<label class="ad-field"><span>${esc(label)}</span><textarea id="${id}" data-path="${path}" data-type="lines" rows="${Math.min(10, Math.max(3, (v || []).length + 1))}">${esc((v || []).join('\n'))}</textarea>${hint || '<small class="ad-hint">One per line.</small>'}</label>`;
-    case 'tags': return `<label class="ad-field"><span>${esc(label)}</span><input id="${id}" data-path="${path}" data-type="tags" value="${esc((v || []).join(', '))}" />${hint || '<small class="ad-hint">Separate with commas.</small>'}</label>`;
-    case 'num': return `<label class="ad-field ad-field--s"><span>${esc(label)}</span><input id="${id}" type="number" step="${o.step || 'any'}" data-path="${path}" data-type="num" value="${esc(v ?? '')}" />${hint}</label>`;
+    case 'tags': return `<div class="ad-field"><span>${esc(label)}</span><div class="ad-chips" data-chips="${path}">${chipsHTML(v)}</div>${hint || '<small class="ad-hint">Type one and press Enter. × removes it.</small>'}</div>`;
+    case 'num': return `<label class="ad-field ad-field--s"><span>${esc(label)}</span><span class="ad-num"><button type="button" class="ad-icon ad-icon--s" data-step="-${o.step || 1}" aria-label="Minus ${o.step || 1}">−</button><input id="${id}" type="number" step="${o.step || 'any'}" data-path="${path}" data-type="num" value="${esc(v ?? '')}" /><button type="button" class="ad-icon ad-icon--s" data-step="${o.step || 1}" aria-label="Plus ${o.step || 1}">＋</button></span>${hint}</label>`;
     case 'bool': return `<label class="ad-check"><input type="checkbox" data-path="${path}" data-type="bool"${v ? ' checked' : ''} /><span>${esc(label)}</span></label>`;
     case 'color': return `<label class="ad-field ad-field--s"><span>${esc(label)}</span><span class="ad-color"><input type="color" data-path="${path}" value="${esc(v || '#e0182d')}" /><input data-path="${path}" value="${esc(v || '')}" maxlength="7" /></span></label>`;
     case 'select': return `<label class="ad-field ad-field--s"><span>${esc(label)}</span><select data-path="${path}">${o.choices.map((c) => `<option${c === v ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`;
@@ -306,16 +306,23 @@ function fieldHTML(path, label, type, o = {}) {
 }
 const groupHTML = (title, fields, base = '') => `<fieldset class="ad-group"><legend>${esc(title)}</legend>${fields.map(([p, l, t, o]) => fieldHTML(base ? `${base}.${p}` : p, l, t, o)).join('')}</fieldset>`;
 
+// is this item in the 3D village: every stat, project and role up to the village's room, and the photos marked for the grove
+const in3d = (L, it, i) => (L.grove ? !!it?.grove : L.in3d ? i < (CAP3D[L.path] || 0) : false);
+const chipsHTML = (v) => `${(v || []).map((x, i) => `<span class="ad-chip">${esc(x)}<button type="button" data-unchip="${i}" aria-label="Remove ${esc(x)}">×</button></span>`).join('')}<input class="ad-chips__in" data-chipin placeholder="Add one…" aria-label="Add one" />`;
+
 function listHTML(L) {
   const items = get(S.site, L.path) || [];
   const min = MIN[L.path] || 0;
-  return `<fieldset class="ad-group ad-list" data-list="${L.path}"><legend>${esc(L.label)} <span class="ad-muted">· ${items.length}</span></legend>
-    ${L.slots ? `<p class="ad-hint">The first ${L.slots} (marked 3D) also appear in the 3D village. Drag to choose which.${min ? ` Keep at least ${min}.` : ''}</p>` : ''}
+  const max = MAX[L.path] || 99, cap = CAP3D[L.path], grove = items.filter((x) => x.grove).length;
+  return `<fieldset class="ad-group ad-list" data-list="${L.path}"><legend>${esc(L.label)}
+    <span class="ad-step"><button type="button" class="ad-icon ad-icon--s" data-sub="${L.path}" aria-label="Remove the last one"${items.length <= min ? ' disabled' : ''}>−</button><b>${items.length}</b><button type="button" class="ad-icon ad-icon--s" data-add="${L.path}" aria-label="Add one"${items.length >= max ? ' disabled' : ''}>＋</button></span></legend>
+    ${L.in3d ? `<p class="ad-hint">Each one also stands in the 3D village: ＋ adds one there too, − takes the last one away, and the village makes room by itself (up to ${cap}).${min ? ` Keep at least ${min}.` : ''}</p>` : ''}
+    ${L.grove ? `<p class="ad-hint">Every photo shows on the 2D site. Tap <b>3D</b> on a photo to hang it in the village’s photo grove too: ${grove} of ${CAP3D.grove} hung.</p>` : ''}
     ${L.multi ? `<label class="ad-btn ad-btn--red ad-btn--sm ad-multi">＋ Add photos<input type="file" accept="image/*" multiple data-multi="${L.path}" hidden /></label>` : ''}
     <ol class="ad-li${L.grid ? ' ad-li--grid' : ''}">${items.map((it, i) => `
       <li class="ad-li__it" draggable="true" data-i="${i}">
-        ${L.grid ? `<div class="ad-li__ph"><img src="${esc(src(it.src))}" alt="" />${i < (L.slots || 0) ? '<i class="ad-3d">3D</i>' : ''}</div>` : ''}
-        <details${L.grid ? '' : ''}><summary><span class="ad-grip" aria-hidden="true">⋮⋮</span>${!L.grid && i < (L.slots || 0) ? '<i class="ad-3d">3D</i>' : ''}<span class="ad-li__t">${esc(String(L.title(it) || 'Untitled').replace(/\*/g, ''))}</span>
+        ${L.grid ? `<div class="ad-li__ph"><img src="${esc(src(it.src))}" alt="" />${L.grove ? `<button type="button" class="ad-3d ad-3d--tog" data-grove aria-pressed="${!!it.grove}" title="${it.grove ? 'In the 3D grove: tap to take it out' : 'Tap to hang it in the 3D grove'}">3D</button>` : ''}</div>` : ''}
+        <details${L.grid ? '' : ''}><summary><span class="ad-grip" aria-hidden="true">⋮⋮</span>${!L.grid && in3d(L, it, i) ? '<i class="ad-3d">3D</i>' : ''}<span class="ad-li__t">${esc(String(L.title(it) || 'Untitled').replace(/\*/g, ''))}</span>
           <span class="ad-li__acts"><button type="button" class="ad-icon ad-icon--s" data-move="-1" aria-label="Move up">↑</button><button type="button" class="ad-icon ad-icon--s" data-move="1" aria-label="Move down">↓</button><button type="button" class="ad-icon ad-icon--s" data-dup aria-label="Duplicate">⧉</button><button type="button" class="ad-icon ad-icon--s ad-icon--del" data-del aria-label="Delete">✕</button></span></summary>
           <div class="ad-li__body">${L.item.map(([p, l, t, o]) => fieldHTML(`${L.path}.${i}.${p}`, l, t, o)).join('')}</div>
         </details>
@@ -476,7 +483,7 @@ async function publish(force = false) {
   const step = (i, label) => `<li class="${i}"><i></i>${label}</li>`;
   const paint = (st, url) => {
     const s = { saved: 'is-done', build: st === 'building' ? 'is-on' : st === 'live' || st === 'failed' ? 'is-done' : '', live: st === 'live' ? 'is-done' : st === 'failed' ? 'is-bad' : '' };
-    tr.innerHTML = `<ol class="ad-steps2">${step(s.saved, `Saved to the code${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">commit ${esc((r.sha || '').slice(0, 7))}</a>` : ''}`)}${step(s.build, 'Vercel is building both sites')}${step(s.live, st === 'failed' ? 'The build failed. Your change is saved; check Vercel → Deployments.' : st === 'live' ? `Live everywhere ✓ ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">Open ↗</a>` : ''}` : 'Live')}</ol>`;
+    tr.innerHTML = `<ol class="ad-steps2">${step(s.saved, `Saved to the code${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">commit ${esc((r.sha || '').slice(0, 7))}</a>` : ''}`)}${r.local ? '' : step('is-done', 'Live for visitors now ✓ <span class="ad-muted">(within a few seconds: open the site and refresh)</span> <a href="./?site=2d" target="_blank" rel="noopener">2D ↗</a> <a href="./world" target="_blank" rel="noopener">3D ↗</a>')}${step(s.build, 'Rebuilding the pages for search engines and link previews')}${step(s.live, st === 'failed' ? 'The rebuild failed. Visitors still see your change; check Vercel → Deployments.' : st === 'live' ? `Rebuilt everywhere ✓ ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">Open ↗</a>` : ''}` : 'Rebuilt')}</ol>`;
   };
   if (r.local) { paint('live'); tr.insertAdjacentHTML('beforeend', '<p class="ad-hint">Local mode: content/site.json on this computer was updated. Restart <code>npm run dev</code> or rebuild to see it.</p>'); return; }
   paint('building');
@@ -486,7 +493,7 @@ async function publish(force = false) {
     const state = st.state === 'success' ? 'live' : ['failure', 'error'].includes(st.state) ? 'failed' : 'building';
     paint(state, st.url);
     if (state === 'building' && Date.now() - t0 < 8 * 60e3) setTimeout(poll, 5000);
-    if (state === 'live') { toast('Published. The site is updated everywhere.'); loadHistory(true); }
+    if (state === 'live') { toast('Rebuilt. Every page now carries your change.'); loadHistory(true); }
   };
   setTimeout(poll, 6000);
 }
@@ -524,6 +531,14 @@ function goto(key, edit = false) {
   el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   el?.classList.add('is-flash'); setTimeout(() => el?.classList.remove('is-flash'), 1200);
   if (edit) openDrawer(key);
+}
+
+function setChips(w, arr) {
+  snapshot();
+  set(S.site, w.dataset.chips, arr);
+  w.innerHTML = chipsHTML(arr);
+  changed();
+  clearTimeout(showErrs.t); showErrs.t = setTimeout(showErrs, 500);
 }
 
 function readInput(el) {
@@ -594,8 +609,27 @@ function wireApp() {
     if (e.target.closest('[data-close]')) return closeDrawer();
     if (!t) return;
     if (t.dataset.publish !== undefined) return openPublish();
+    // − / ＋ on a number: step it, as if typed
+    if (t.dataset.step) { e.preventDefault(); const inp = t.parentElement.querySelector('input'); const n = (Number(inp.value) || 0) + Number(t.dataset.step); inp.value = Math.round(n * 1000) / 1000; inp.dispatchEvent(new Event('input', { bubbles: true })); return; }
+    // − on a list: take the last one away (undo brings it back)
+    if (t.dataset.sub) {
+      e.preventDefault();
+      const arr = get(S.site, t.dataset.sub), min = MIN[t.dataset.sub] || 0;
+      if (arr.length <= min) return toast(`Keep at least ${min}`);
+      snapshot(); arr.pop(); changed({ structural: true }); openDrawer(S.open, true); toast('Removed the last one', { label: 'Undo', run: undo }); return;
+    }
+    // skills and tags: × removes one
+    if (t.dataset.unchip !== undefined) { e.preventDefault(); const w = t.closest('[data-chips]'); const arr = [...(get(S.site, w.dataset.chips) || [])]; arr.splice(+t.dataset.unchip, 1); setChips(w, arr); return; }
+    // a photo in or out of the 3D grove
+    if (t.dataset.grove !== undefined) {
+      e.preventDefault();
+      const it = get(S.site, 'gallery')[+t.closest('.ad-li__it').dataset.i];
+      if (!it.grove && get(S.site, 'gallery').filter((x) => x.grove).length >= CAP3D.grove) return toast(`The grove holds ${CAP3D.grove} photos: take one out first`);
+      snapshot(); it.grove = !it.grove; if (!it.grove) delete it.grove; changed({ structural: true }); openDrawer(S.open, true); return;
+    }
     const li = t.closest('.ad-li__it');
     const L = SECTIONS.find((s) => s.key === S.open)?.list;
+    if (t.dataset.add && get(S.site, t.dataset.add).length >= (MAX[t.dataset.add] || 99)) { e.preventDefault(); return toast(`At most ${MAX[t.dataset.add]} here`); }
     if (t.dataset.add) { e.preventDefault(); snapshot(); get(S.site, t.dataset.add).push(L.add()); changed({ structural: true }); openDrawer(S.open, true); const last = $$(`[data-list="${t.dataset.add}"] .ad-li__it`).pop(); if (last) { last.querySelector('details').open = true; last.scrollIntoView({ block: 'center' }); } return; }
     if (t.dataset.addblock !== undefined) { snapshot(); const b = newBlock(); S.site.customBlocks.push(b); S.site.layout.order.push(`cb:${b.id}`); changed({ structural: true }); openDrawer(S.open, true); const last = $$('[data-order] .ad-li__it').pop(); if (last) last.querySelector('details').open = true; return; }
     if (!li) return;
@@ -605,10 +639,26 @@ function wireApp() {
     const arr = order ? S.site.layout.order : get(S.site, li.closest('[data-list]').dataset.list);
     if (t.dataset.move) { const j = i + +t.dataset.move; if (j < 0 || j >= arr.length) return; snapshot(); [arr[i], arr[j]] = [arr[j], arr[i]]; changed({ structural: true }); openDrawer(S.open, true); return; }
     if (t.dataset.dup !== undefined) { snapshot(); const c = clone(arr[i]); if (c.id) c.id = Math.random().toString(36).slice(2, 8); arr.splice(i + 1, 0, c); changed({ structural: true }); openDrawer(S.open, true); return; }
+    if (t.dataset.del !== undefined && !order && arr.length <= (MIN[li.closest('[data-list]').dataset.list] || 0)) return toast(`Keep at least ${MIN[li.closest('[data-list]').dataset.list]}`);
     if (t.dataset.del !== undefined) { snapshot(); arr.splice(i, 1); changed({ structural: true }); openDrawer(S.open, true); toast('Deleted', { label: 'Undo', run: undo }); return; }
     if (t.dataset.hide !== undefined) { snapshot(); const k = li.dataset.k, h = S.site.layout.hidden ||= []; const at = h.indexOf(k); if (at >= 0) h.splice(at, 1); else h.push(k); changed({ structural: true }); openDrawer(S.open, true); return; }
     if (t.dataset.delblock !== undefined) { snapshot(); const k = li.dataset.k; S.site.layout.order = S.site.layout.order.filter((x) => x !== k); S.site.layout.hidden = (S.site.layout.hidden || []).filter((x) => x !== k); S.site.customBlocks = S.site.customBlocks.filter((b) => `cb:${b.id}` !== k); changed({ structural: true }); openDrawer(S.open, true); toast('Block deleted', { label: 'Undo', run: undo }); }
   });
+  // skills and tags: Enter or a comma adds what was typed (a pasted list adds them all); leaving the box adds it too
+  const addChips = (inp) => {
+    const w = inp.closest('[data-chips]'), add = inp.value.split(',').map((x) => x.trim()).filter(Boolean);
+    if (!add.length) return;
+    const cur = get(S.site, w.dataset.chips) || [];
+    setChips(w, [...cur, ...add.filter((x) => !cur.some((c) => c.toLowerCase() === x.toLowerCase()))]);
+    w.querySelector('[data-chipin]')?.focus();
+  };
+  dr.addEventListener('keydown', (e) => {
+    const inp = e.target.closest?.('[data-chipin]');
+    if (!inp) return;
+    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addChips(inp); }
+    if (e.key === 'Backspace' && !inp.value) { const w = inp.closest('[data-chips]'); const arr = [...(get(S.site, w.dataset.chips) || [])]; if (arr.length) { arr.pop(); setChips(w, arr); w.querySelector('[data-chipin]')?.focus(); } }
+  });
+  dr.addEventListener('focusout', (e) => { const inp = e.target.closest?.('[data-chipin]'); if (inp?.value.trim()) addChips(inp); });
   // drag to reorder (any list, and the layout)
   let drag = null;
   dr.addEventListener('dragstart', (e) => { const li = e.target.closest?.('.ad-li__it'); if (!li || e.target.closest('input, textarea')) return; drag = li; li.classList.add('is-drag'); e.dataTransfer.effectAllowed = 'move'; });

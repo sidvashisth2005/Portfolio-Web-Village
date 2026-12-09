@@ -2,16 +2,17 @@
 // commit (git data API: blobs → tree → commit → move the branch). Vercel deploys every commit to main by itself.
 import { adminEnv } from './auth.js';
 
-async function gh(path, { method = 'GET', body } = {}) {
+async function gh(path, { method = 'GET', body, raw = false } = {}) {
   const res = await fetch(`${adminEnv.githubApi}/repos/${adminEnv.repo}${path}`, {
     method,
     headers: {
-      Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'sv-portfolio-admin',
+      Accept: raw ? 'application/vnd.github.raw' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'sv-portfolio-admin',
       Authorization: `Bearer ${adminEnv.token}`, ...(body ? { 'Content-Type': 'application/json' } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(20000),
   });
+  if (raw && res.ok) return Buffer.from(await res.arrayBuffer());
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = { message: text.slice(0, 200) }; }
@@ -70,4 +71,14 @@ export async function deployState(sha) {
   const st = await gh(`/deployments/${dep.id}/statuses?per_page=1`);
   const s = st[0];
   return { state: s ? s.state : 'queued', url: s?.environment_url || s?.target_url || null, environment: dep.environment };
+}
+
+// a file's bytes as they are on the branch now (the uploads a publish committed, before the rebuild serves them)
+export async function rawFile(path) {
+  return gh(`/contents/${path}?ref=${encodeURIComponent(adminEnv.branch)}`, { raw: true });
+}
+
+// the content as it is on the branch right now: what visitors see the moment a publish lands
+export async function liveText(path) {
+  return (await readFile(path)).text;
 }

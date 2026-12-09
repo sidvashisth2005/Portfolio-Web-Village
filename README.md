@@ -211,8 +211,13 @@ Until both required variables are set, `/admin` shows a setup checklist and the 
 2. The right-hand pane shows the real site (2D or 3D, desktop or phone) with your unsaved changes, live.
 3. **Publish** checks your changes, then commits `content/site.json` and any new photos to `main` in a single
    commit.
-   - Vercel rebuilds, and the tracker shows Committed → Building → Live in about a minute.
-   - The 2D site, the 3D world, the AI clone and SEO all update from that one commit.
+   - **Visitors see it within seconds.** The pages fetch the content as published (`/api/admin?a=live`, cached
+     for 5 seconds at the edge) whenever the deployed build is older than the latest publish, and use that instead
+     (`src/live.js`).
+   - New photos are served straight from the repository until the rebuild deploys them (`/uploads/*` falls back to
+     `/api/admin?a=asset`).
+   - Vercel rebuilds in about a minute, for search engines, link previews and the AI clone. The tracker shows both
+     steps.
 4. **History** lists every published version. Restore one, or open it in the editor.
 5. **Inbox** shows contact messages.
 6. Unpublished work is kept in the browser, so a closed tab loses nothing.
@@ -220,8 +225,17 @@ Until both required variables are set, `/admin` shows a setup checklist and the 
 
 **Shortcuts.** Ctrl+S publishes, Ctrl+Z undoes, Esc closes.
 
-**Limits.** The 3D world's buildings and camera path are code; it shows the first 6 stats, 4 projects,
-4 experience stages and 10 photos. The theme colours don't recolour the WebGL backgrounds.
+**Add or remove, and the 3D village follows.** Every list has − count ＋.
+- Each stat, project and role also stands in the 3D village as a plaque, a scroll or a stage stone. The village
+  makes room for each new one and closes the gap when you remove one (`src/world/wdata.js` works out the
+  positions). It holds up to 10 stats, 8 projects and 8 roles.
+- Every photo shows on the 2D site. Tap **3D** on a photo to also hang it in the village's grove (up to 16).
+- Numbers have − / ＋ steppers. Skills and tags are chips: type one and press Enter, and × removes it.
+
+**Limits.**
+- The 3D world's buildings and camera path are code.
+- A section you un-hide comes back with the rebuild (about a minute), not instantly.
+- The theme colours don't recolour the WebGL backgrounds.
 
 **Locally.** Run `npm run dev` with `ADMIN_PASSWORD` set and no GitHub token, and the admin writes
 `content/site.json` and `public/uploads/` on your machine.
