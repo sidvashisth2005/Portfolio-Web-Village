@@ -216,11 +216,8 @@ export async function buildLand(scene, { mobile, sunDir }) {
   carve.position.set(FACE_X, FACE_Y, cz + 36.4);
   g.add(carve);
   const CW = 210, CD = 22, CS = mobile ? 150 : 260;
-  const skin = new THREE.TextureLoader().load('img/carve-skin.webp');
-  skin.colorSpace = THREE.SRGBColorSpace;
-  skin.anisotropy = 4;
-  const img = new Image();
-  img.onload = () => {
+  const load = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+  Promise.all([load('img/carve.webp'), load('img/carve-skin.webp')]).then(([img, skinImg]) => {
     const W = img.width, H = img.height;
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
@@ -239,11 +236,36 @@ export async function buildLand(scene, { mobile, sunDir }) {
       return a;
     };
     const bust = blur(A.slice(), Math.round(W / 26), 3), rel = blur(R.slice(), Math.round(W / 170), 2);
+    // the outline: an even dark line cut all round the silhouette (grown out from the head's alpha), painted into
+    // the portrait, so it reads the same on both sides whatever the light
+    const grown = blur(A.slice(), Math.max(2, Math.round(W / 140)), 2);
+    const sc = document.createElement('canvas');
+    sc.width = W; sc.height = H;
+    const sx = sc.getContext('2d', { willReadFrequently: true });
+    sx.drawImage(skinImg, 0, 0, W, H);
+    const sd = sx.getImageData(0, 0, W, H), d = sd.data;
+    const ss = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+    for (let i = 0; i < W * H; i++) {
+      // beyond the head the photograph's backdrop becomes plain stone (the vertex colour gives it the cliff's tone),
+      // with a little grain, so the slope melts into the rock and only the thin carved line is left
+      const out = 1 - ss(0.02, 0.5, A[i]);
+      if (out > 0) {
+        const g = 228 + ((i * 2654435761) >>> 24) % 18 - 9;
+        d[i * 4] += (g - d[i * 4]) * out; d[i * 4 + 1] += (g - 8 - d[i * 4 + 1]) * out; d[i * 4 + 2] += (g - 16 - d[i * 4 + 2]) * out;
+      }
+      const line = ss(0.06, 0.32, grown[i]) * (1 - ss(0.5, 0.9, A[i])) * 0.72;
+      if (line <= 0) continue;
+      d[i * 4] += (58 - d[i * 4]) * line; d[i * 4 + 1] += (36 - d[i * 4 + 1]) * line; d[i * 4 + 2] += (28 - d[i * 4 + 2]) * line;
+    }
+    sx.putImageData(sd, 0, 0);
+    const skin = new THREE.CanvasTexture(sc);
+    skin.colorSpace = THREE.SRGBColorSpace;
+    skin.anisotropy = 4;
     const sample = (arr, u, v) => arr[Math.min(H - 1, Math.max(0, Math.round((1 - v) * (H - 1)))) * W + Math.min(W - 1, Math.max(0, Math.round(u * (W - 1))))];
-    const depth = (u, v) => { const b = sample(bust, u, v), a = sample(A, u, v); return b * b * CD + a * sample(rel, u, v) * 5 - (1 - a) * 3; };
+    const depth = (u, v) => { const b = sample(bust, u, v), a = sample(A, u, v); return b * b * CD + a * sample(rel, u, v) * 5 - (1 - ss(0.04, 0.3, sample(grown, u, v))) * 7; }; // just past the outline the plane drops into the rock, evenly all round, so the cliff meets the line
     const geo = new THREE.PlaneGeometry(CW, CW, CS, CS);
     const p = geo.attributes.position, uv = geo.attributes.uv;
-    const col = new Float32Array(p.count * 3), rockC = new THREE.Color(0xa88470), c2 = new THREE.Color(), white = new THREE.Color(0xffffff);
+    const col = new Float32Array(p.count * 3), rockC = new THREE.Color(0xa88470), c2 = new THREE.Color(), white = new THREE.Color(0xf4ebe4); // (a touch of stone over the photograph's warmth)
     for (let i = 0; i < p.count; i++) {
       const u = uv.getX(i), v = uv.getY(i), a = sample(A, u, v);
       p.setZ(i, depth(u, v));
@@ -255,7 +277,7 @@ export async function buildLand(scene, { mobile, sunDir }) {
     geo.computeVertexNormals();
     // smooth light, not toon bands: the photograph carries the features, the bust's roundness the light and shade;
     // a share of the portrait's own light keeps it readable in the cliff's evening shadow
-    const m = new THREE.MeshLambertMaterial({ map: skin, vertexColors: true, emissive: 0x8a6a58, emissiveMap: skin, emissiveIntensity: 0.55 });
+    const m = new THREE.MeshLambertMaterial({ map: skin, vertexColors: true, emissive: 0x7a6458, emissiveMap: skin, emissiveIntensity: 0.45 });
     const relief = new THREE.Mesh(geo, m);
     relief.receiveShadow = false;
     carve.add(relief);
@@ -266,8 +288,7 @@ export async function buildLand(scene, { mobile, sunDir }) {
     ember.scale.set(6, 10, 1);
     carve.add(ember);
     updates.push((t) => { ember.material.opacity = 0.5 + Math.sin(t * 2.2) * 0.2; });
-  };
-  img.src = 'img/carve.webp';
+  }).catch(() => {});
   const cut = textTexture((x, w, h) => {
     x.clearRect(0, 0, w, h);
     x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `${w * 0.78}px "Dela Gothic One", sans-serif`;
