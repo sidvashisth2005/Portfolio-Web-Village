@@ -145,7 +145,7 @@ export async function buildVillage(scene, { mobile, portrait, heightAt }) {
   };
   const free = (x, z, rad, fr, idx) => {
     if (onStreet(x, z)) return false;
-    if (Math.hypot(x, z) > LAYOUT.wallR - 14) return false;
+    if (Math.hypot(x, z) > LAYOUT.wallR - 13) return false; // (the houses come right up to the wall's footing)
     return !lots.some(([lx, lz, lr, lf, li]) => !(lf === fr && Math.abs(li - idx) === 1) && Math.hypot(lx - x, lz - z) < lr + rad);
   };
   // place a house whose front faces direction `face`, its front edge `back` metres behind a frontage point
@@ -200,7 +200,7 @@ export async function buildVillage(scene, { mobile, portrait, heightAt }) {
     for (const side of [-1, 1]) {
       fr++;
       let d = 100, i = 0;
-      while (d < LAYOUT.wallR - 20) {
+      while (d < LAYOUT.wallR - 15) {
         await breathe();
         const H = plan(r, kindFor(d < 160 ? 'core' : 'edge'), 0);
         const cx = dx * (d + H.w / 2) + px0 * side * 7, cz = dz * (d + H.w / 2) + pz0 * side * 7;
