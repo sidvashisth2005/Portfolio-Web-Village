@@ -4,15 +4,6 @@ import { buildingMaterials } from './materials.js';
 import { triToon, textTexture } from './toon.js';
 import { grass, rock } from './textures.js';
 
-let fine = null;
-function fineSteps() {
-  if (fine) return fine;
-  fine = new THREE.DataTexture(new Uint8Array([46, 92, 140, 196, 255]), 5, 1, THREE.RedFormat);
-  fine.minFilter = fine.magFilter = THREE.NearestFilter;
-  fine.generateMipmaps = false;
-  fine.needsUpdate = true;
-  return fine;
-}
 
 // The valley: a flat village floor ringed by forested hills, a great cliff to the north carved with the village
 // crest, a river with an arched bridge, the village wall, and an anime sunset over all of it.
@@ -218,75 +209,63 @@ export async function buildLand(scene, { mobile, sunDir }) {
 
   await breathe();
   // the cliff's monument, made for this village: the portfolio's own face carved into the rock, as the anime's
-  // villages carve their leaders. The relief is baked from his frontal portrait: img/carve.webp holds the height
-  // (red) and the carved area (alpha), img/carve-skin.webp the portrait itself in two tones of sandstone, so the
-  // likeness comes from the photograph and the depth from the relief. The tilak is inlaid in red stone and glows,
-  // and every few seconds a band of evening sun runs across the face. 作る戦略家 is cut down its left side.
+  // villages carve their leaders. The likeness is his photograph (img/carve-skin.webp, toned to sandstone); the
+  // depth is a smooth bust raised out of the rock where img/carve.webp's alpha says the head is, with only a soft
+  // trace of its relief (red) on top, so the stone never fights the photograph. 作る戦略家 is cut down its left side.
   const carve = new THREE.Group();
   carve.position.set(FACE_X, FACE_Y, cz + 36.4);
   g.add(carve);
-  const CW = 210, CD = 40, CS = mobile ? 170 : 300;
+  const CW = 210, CD = 22, CS = mobile ? 150 : 260;
   const skin = new THREE.TextureLoader().load('img/carve-skin.webp');
   skin.colorSpace = THREE.SRGBColorSpace;
   skin.anisotropy = 4;
-  const sweep = { value: 0 };
   const img = new Image();
   img.onload = () => {
+    const W = img.width, H = img.height;
     const cv = document.createElement('canvas');
-    cv.width = img.width; cv.height = img.height;
+    cv.width = W; cv.height = H;
     const cx = cv.getContext('2d', { willReadFrequently: true }); // read back on the CPU: a GPU canvas stalls the page here
     cx.drawImage(img, 0, 0);
-    const px = cx.getImageData(0, 0, img.width, img.height).data;
-    const sample = (u, v) => {
-      const X = Math.min(img.width - 1, Math.max(0, Math.round(u * (img.width - 1))));
-      const Y = Math.min(img.height - 1, Math.max(0, Math.round((1 - v) * (img.height - 1))));
-      const k = (Y * img.width + X) * 4;
-      return [px[k] / 255, px[k + 3] / 255];
+    const px = cx.getImageData(0, 0, W, H).data;
+    const R = new Float32Array(W * H), A = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) { R[i] = px[i * 4] / 255; A[i] = px[i * 4 + 3] / 255; }
+    // a separable box blur, run a few times (close to a gaussian): the bust from the alpha, wide; the relief, gentle
+    const blur = (src, r, passes) => {
+      let a = src, b = new Float32Array(W * H);
+      for (let n = 0; n < passes; n++) {
+        for (let y = 0; y < H; y++) { let acc = 0; for (let x = -r; x <= r; x++) acc += a[y * W + Math.min(W - 1, Math.max(0, x))]; for (let x = 0; x < W; x++) { b[y * W + x] = acc / (2 * r + 1); acc += a[y * W + Math.min(W - 1, x + r + 1)] - a[y * W + Math.max(0, x - r)]; } }
+        for (let x = 0; x < W; x++) { let acc = 0; for (let y = -r; y <= r; y++) acc += b[Math.min(H - 1, Math.max(0, y)) * W + x]; for (let y = 0; y < H; y++) { a[y * W + x] = acc / (2 * r + 1); acc += b[Math.min(H - 1, y + r + 1) * W + x] - b[Math.max(0, y - r) * W + x]; } }
+      }
+      return a;
     };
-    const depth = (h, a) => a * (h * CD + 0.6) - (1 - a) * 6;
+    const bust = blur(A.slice(), Math.round(W / 26), 3), rel = blur(R.slice(), Math.round(W / 170), 2);
+    const sample = (arr, u, v) => arr[Math.min(H - 1, Math.max(0, Math.round((1 - v) * (H - 1)))) * W + Math.min(W - 1, Math.max(0, Math.round(u * (W - 1))))];
+    const depth = (u, v) => { const b = sample(bust, u, v), a = sample(A, u, v); return b * b * CD + a * sample(rel, u, v) * 5 - (1 - a) * 3; };
     const geo = new THREE.PlaneGeometry(CW, CW, CS, CS);
     const p = geo.attributes.position, uv = geo.attributes.uv;
     const col = new Float32Array(p.count * 3), rockC = new THREE.Color(0xa88470), c2 = new THREE.Color(), white = new THREE.Color(0xffffff);
     for (let i = 0; i < p.count; i++) {
-      const [h, a] = sample(uv.getX(i), uv.getY(i));
-      // carved where alpha says so: the head stands out of the wall; elsewhere the plane sinks back into the rock
-      p.setZ(i, depth(h, a));
+      const u = uv.getX(i), v = uv.getY(i), a = sample(A, u, v);
+      p.setZ(i, depth(u, v));
       // the portrait colours the bust; around it the plane takes the cliff's own stone
       c2.copy(rockC).lerp(white, a);
       col.set([c2.r, c2.g, c2.b], i * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.computeVertexNormals();
-    // five tones of stone (the rest of the world uses three) so the features of the face read clearly
-    const m = triToon(rock(), 0.05, { gradientMap: fineSteps(), map: skin, emissive: 0x3a2618, emissiveMap: skin }); // a little of the portrait's own light, so it reads even in the cliff's shade
-    const base = m.onBeforeCompile;
-    m.onBeforeCompile = (sh) => {
-      base(sh);
-      sh.uniforms.uSweep = sweep;
-      // only a breath of the rock's grain on the portrait, so the face stays clean
-      sh.fragmentShader = sh.fragmentShader.replace('diffuseColor.rgb *= triT;', 'diffuseColor.rgb *= mix(vec3(1.0), triT, 0.3);');
-      sh.fragmentShader = 'uniform float uSweep;\n' + sh.fragmentShader.replace('#include <fog_fragment>', `{
-        float sd = (vTriP.x - ${FACE_X.toFixed(1)}) + (vTriP.y - ${FACE_Y.toFixed(1)}) * 0.55;
-        float sb = exp(-pow((sd - uSweep) / 9.0, 2.0)) * step(0.0, vTriN.z);
-        gl_FragColor.rgb += vec3(1.0, 0.72, 0.42) * sb * 0.32;
-      }
-      #include <fog_fragment>`);
-    };
-    m.customProgramCacheKey = () => 'tri-carve';
+    // smooth light, not toon bands: the photograph carries the features, the bust's roundness the light and shade;
+    // a share of the portrait's own light keeps it readable in the cliff's evening shadow
+    const m = new THREE.MeshLambertMaterial({ map: skin, vertexColors: true, emissive: 0x8a6a58, emissiveMap: skin, emissiveIntensity: 0.55 });
     const relief = new THREE.Mesh(geo, m);
+    relief.receiveShadow = false;
     carve.add(relief);
     // the tilak: a red ember in the stone (its place found in the portrait when the maps were baked)
-    const TU = 0.4884, TV = 0.7106, [th, ta] = sample(TU, TV);
+    const TU = 0.4884, TV = 0.7106;
     const ember = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowDot(), color: 0xff2a3d, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
-    ember.position.set((TU - 0.5) * CW, (TV - 0.5) * CW + 1, depth(th, ta) + 2);
-    ember.scale.set(9, 14, 1);
+    ember.position.set((TU - 0.5) * CW, (TV - 0.5) * CW + 1, depth(TU, TV) + 1.5);
+    ember.scale.set(6, 10, 1);
     carve.add(ember);
-    updates.push((t) => {
-      // the sun crosses the face every seven seconds, the ember breathes
-      const k = (t % 7) / 7;
-      sweep.value = -190 + k * 420;
-      ember.material.opacity = 0.65 + Math.sin(t * 2.2) * 0.25;
-    });
+    updates.push((t) => { ember.material.opacity = 0.5 + Math.sin(t * 2.2) * 0.2; });
   };
   img.src = 'img/carve.webp';
   const cut = textTexture((x, w, h) => {
